@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { MUSCLES, EXERCISES, muscleById, meshKey } from '../src/data/index.js'
+import { boneById } from '../src/data/bones.js'
+import { ATTACHMENTS, COMPLETE_BONES } from '../src/data/attachments.js'
 
 const structures = JSON.parse(
   readFileSync(new URL('../public/models/ecorche.structures.json', import.meta.url)),
@@ -26,8 +28,39 @@ for (const e of EXERCISES) {
   }
 }
 
+// Attachments: a pilot entry must account for every one of its meshes.
+const meshesByMuscle = {}
+for (const s of structures.filter((s) => s.layer !== 'skeleton')) {
+  const key = meshKey(s.name)
+  const muscle = MUSCLES.find((m) => m.match.test(key))
+  if (muscle) (meshesByMuscle[muscle.id] ??= new Set()).add(key)
+}
+for (const r of ATTACHMENTS) {
+  const where = `${r.muscle} (${r.part})`
+  if (!muscleById[r.muscle]) problems.push(`attachment for unknown muscle "${r.muscle}"`)
+  for (const mesh of r.meshes) {
+    if (!meshesByMuscle[r.muscle]?.has(mesh)) problems.push(`${where}: "${mesh}" is not one of its meshes`)
+  }
+  for (const id of r.bones) {
+    if (!boneById[id]) problems.push(`${where}: unknown bone "${id}"`)
+  }
+  if (!r.bones.length && !r.missing) problems.push(`${where}: no bones, and no reason given`)
+  if (!r.sources.length) problems.push(`${where}: no source`)
+}
+const pilot = new Set(ATTACHMENTS.map((r) => r.muscle))
+for (const id of pilot) {
+  const records = ATTACHMENTS.filter((r) => r.muscle === id)
+  for (const mesh of meshesByMuscle[id] ?? []) {
+    const count = records.filter((r) => r.meshes.includes(mesh)).length
+    if (count !== 1) problems.push(`${id}: "${mesh}" has ${count} attachment records`)
+  }
+  if (!records.some((r) => r.bones.some((bone) => COMPLETE_BONES.includes(bone)))) {
+    problems.push(`${id}: in the pilot but not on the scapula or collarbone`)
+  }
+}
+
 if (problems.length) {
   console.error(problems.join('\n'))
   process.exit(1)
 }
-console.log(`ok: ${MUSCLES.length} muscles, ${EXERCISES.length} exercises, all muscle meshes mapped`)
+console.log(`ok: ${MUSCLES.length} muscles, ${EXERCISES.length} exercises, all muscle meshes mapped, attachments for ${pilot.size} muscles`)

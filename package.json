@@ -5,7 +5,7 @@
   "license": "(MIT AND CC-BY-SA-4.0)",
   "scripts": {
     "dev": "vite",
-    "check": "node scripts/check-data.mjs && node --test scripts/selection.test.mjs",
+    "check": "node scripts/check-data.mjs && node --test scripts/selection.test.mjs scripts/attachments.test.mjs",
     "build": "vite build",
     "preview": "vite preview"
   },

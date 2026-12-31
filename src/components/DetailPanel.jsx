@@ -1,4 +1,5 @@
 import { muscleById, exerciseById, itemById, exercisesFor } from '../data'
+import { bonesFor, musclesOn, COMPLETE_BONES } from '../data/attachments'
 
 function Section({ title, children }) {
   return (
@@ -25,6 +26,7 @@ function Chips({ items, type, onSelect, selected = [], onToggle }) {
               className={`${chip} px-2.5 py-1 ${onToggle ? 'rounded-l-full' : 'rounded-full'}`}
             >
               {item.name}
+              {item.parts && <span className="text-zinc-500"> · {item.parts}</span>}
             </button>
             {onToggle && (
               <button
@@ -39,6 +41,27 @@ function Chips({ items, type, onSelect, selected = [], onToggle }) {
         )
       })}
     </div>
+  )
+}
+
+const named = (list) => list.map(({ id, parts }) => ({ ...itemById[id], parts }))
+
+/** The bones a muscle attaches to, and what else is on its shoulder girdle bones. */
+function Attachments({ muscle, ...chips }) {
+  const bones = bonesFor(muscle.id)
+  if (!bones.length) return null
+  const shared = bones.filter(({ id }) => COMPLETE_BONES.includes(id))
+  return (
+    <>
+      <Section title="Attaches to">
+        <Chips items={named(bones)} type="muscle" {...chips} />
+      </Section>
+      {shared.map(({ id }) => (
+        <Section key={id} title={`Also on the ${itemById[id].name.toLowerCase()}`}>
+          <Chips items={named(musclesOn(id, muscle.id))} type="muscle" {...chips} />
+        </Section>
+      ))}
+    </>
   )
 }
 
@@ -59,6 +82,7 @@ function MuscleInfo({ muscle, selected, onSelect, onToggle }) {
           <Chips items={secondary} type="exercise" onSelect={onSelect} />
         </Section>
       )}
+      <Attachments muscle={muscle} selected={selected} onSelect={onSelect} onToggle={onToggle} />
       {muscle.antagonists.length > 0 && (
         <Section title="Opposing muscles">
           <Chips

@@ -108,6 +108,7 @@ Built with [React](https://react.dev/), [three.js](https://threejs.org/), [React
 | `src/data/muscles.js` | Muscle text, and which model meshes each muscle covers |
 | `src/data/exercises.js` | Main and assisting muscles for each exercise |
 | `src/data/bones.js` | Which bone meshes make up each bone you can select |
+| `src/data/attachments.js` | Which bones the shoulder muscles attach to, with sources |
 | `src/data/selection.js` | What is selected, and how it is written in the address |
 | `src/components/` | The 3D viewer, the list and the detail panel |
 | `public/models/` | The 3D model and its credits |
