@@ -102,17 +102,20 @@ export default function Anatomy({
       mesh.material = material
       mesh.visible = visible
       mesh.userData.pickable = visible && pickable
+      // Outside the skeleton view bones block the ray but are not named.
+      mesh.userData.silent = p.bone && layer !== 'skeleton'
       mesh.userData.muscleId = p.id
     }
     invalidate()
   }, [anatomy, layer, primary, secondary, hovered, invalidate])
 
-  // Returning without stopPropagation lets the ray continue to what is behind.
+  // undefined: the ray carries on to what is behind (no stopPropagation).
+  // null: it stops here, with nothing to show.
   const pick = (e) => {
-    const { pickable, muscleId, name } = e.object.userData
-    if (!pickable) return null
+    const { pickable, silent, muscleId, name } = e.object.userData
+    if (!pickable) return undefined
     e.stopPropagation()
-    return { mesh: e.object, id: muscleId, name }
+    return silent ? null : { mesh: e.object, id: muscleId, name }
   }
 
   return (
@@ -133,7 +136,7 @@ export default function Anatomy({
         onPointerMove={(e) => {
           if (e.pointerType === 'touch' || e.buttons) return
           const hit = pick(e)
-          if (hit) onHover(hit, e.nativeEvent)
+          if (hit !== undefined) onHover(hit, e.nativeEvent)
         }}
         onPointerOut={() => onHover(null)}
       />
