@@ -77,6 +77,27 @@ npm run dev
 | `npm run check` | Check that every muscle mesh maps to exactly one entry and no reference is broken |
 | `npm run build` | Build the static site into `dist/` |
 
+## Release it
+
+The [live demo](https://anatomy-app-ten.vercel.app) is hosted on Vercel, which is connected to this repository: **every push to `main` deploys to production.** There is no separate deploy step.
+
+1. Make the change on a branch.
+2. Run `npm run check` and `npm run build`. Both must pass.
+3. For anything you can see, try it in `npm run dev`.
+4. Merge into `main` and push:
+
+   ```sh
+   git switch main
+   git pull --ff-only
+   git merge --ff-only <branch>
+   git push
+   git branch -d <branch>
+   ```
+
+5. Wait for the Vercel check on the pushed commit to pass, then try the change on the live demo.
+
+If a release breaks the demo, `git revert` the commit and push.
+
 ## How it's put together
 
 Built with [React](https://react.dev/), [three.js](https://threejs.org/), [React Three Fiber](https://r3f.docs.pmnd.rs/), [Tailwind CSS](https://tailwindcss.com/) and [Vite](https://vite.dev/). There is no backend.
