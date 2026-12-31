@@ -6,7 +6,9 @@
 
 43 muscles · 50 exercises · runs in the browser
 
-<img src="docs/images/hero.webp" width="100%" alt="The body turning full circle with the Squat selected: quadriceps and glutes in orange, assisting muscles in yellow, everything else see-through">
+### [▶ Try the live demo](https://anatomy-app-ten.vercel.app)
+
+<a href="https://anatomy-app-ten.vercel.app/#exercise/squat"><img src="docs/images/hero.webp" width="100%" alt="The body turning full circle with the Squat selected: quadriceps and glutes in orange, assisting muscles in yellow, everything else see-through"></a>
 
 <sub>3D model: <a href="https://github.com/Charleeh/ecorche">Écorché</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. See <a href="#licence-and-credits">licence and credits</a>.</sub>
 
@@ -56,7 +58,7 @@ Switch between all the muscles, only the deep ones, and the bare skeleton.
 | <kbd>/</kbd> | Search |
 | <kbd>Esc</kbd> | Clear the selection |
 
-The selection is part of the address, so you can bookmark or share it: add `#muscle/lats` or `#exercise/squat` to the app's URL. Back and Forward work too.
+The selection is part of the address, so you can bookmark or share it: as in [`#muscle/lats`](https://anatomy-app-ten.vercel.app/#muscle/lats) or [`#exercise/squat`](https://anatomy-app-ten.vercel.app/#exercise/squat). Back and Forward work too.
 
 ## Run it
 
