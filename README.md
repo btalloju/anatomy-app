@@ -33,27 +33,20 @@ Select a deep muscle and whatever covers it turns see-through.
 
 ### Peel back the layers
 
+Switch between all the muscles, only the deep ones, and the bare skeleton.
+
 <div align="center">
-<table>
-  <tr>
-    <th>Muscles</th>
-    <th>Deep</th>
-    <th>Skeleton</th>
-  </tr>
-  <tr>
-    <td><img src="docs/images/layer-muscles.webp" width="240" alt="The whole body with all its muscles"></td>
-    <td><img src="docs/images/layer-deep.webp" width="240" alt="The skeleton with only the deep muscles"></td>
-    <td><img src="docs/images/layer-skeleton.webp" width="240" alt="The bare skeleton"></td>
-  </tr>
-</table>
+  <img src="docs/images/layer-muscles.webp" width="30%" alt="The whole body with all its muscles">
+  <img src="docs/images/layer-deep.webp" width="30%" alt="The skeleton with only the deep muscles">
+  <img src="docs/images/layer-skeleton.webp" width="30%" alt="The bare skeleton">
 </div>
 
 ### Use it on your phone
 
 <div align="center">
-  <img src="docs/images/phone-detail.webp" width="270" alt="Phone view of the Pull-Up, with the lats in orange and a details sheet below the body">
+  <img src="docs/images/phone-detail.webp" width="42%" alt="Phone view of the Pull-Up, with the lats in orange and a details sheet below the body">
   &nbsp;&nbsp;
-  <img src="docs/images/phone-browse.webp" width="270" alt="Phone view with the muscle list open in a drawer">
+  <img src="docs/images/phone-browse.webp" width="42%" alt="Phone view with the muscle list open in a drawer">
 </div>
 
 ## Shortcuts and links
