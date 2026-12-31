@@ -7,22 +7,33 @@ import Anatomy from './Anatomy'
 const AZIMUTH = { front: 0, side: Math.PI / 2, back: Math.PI }
 const FOV = 30
 
-/** Frames either the whole body or the selected muscles, from a given side. */
-function CameraRig({ anatomy, primary, secondary, view, onFacing }) {
+/**
+ * Frames `view.ids`, or the whole body when empty, from the side `view.name`.
+ * Only a new `view` moves to that side; a resize, or a `keepAngle` view, keeps
+ * the angle the user is at.
+ */
+function CameraRig({ anatomy, view, onFacing }) {
   const controls = useRef(null)
+  const shown = useRef(null)
   const { width, height } = useThree((s) => s.size)
 
   useEffect(() => {
     if (!anatomy || !controls.current) return
+    const requested = shown.current !== view
+    shown.current = view
     const box = new THREE.Box3()
-    for (const id of [...primary, ...secondary]) if (anatomy.bounds[id]) box.union(anatomy.bounds[id])
+    for (const id of view.ids) if (anatomy.bounds[id]) box.union(anatomy.bounds[id])
     const whole = box.isEmpty()
     if (whole) box.setFromObject(anatomy.scene)
 
     const size = box.getSize(new THREE.Vector3())
     const center = box.getCenter(new THREE.Vector3())
-    const azimuth = AZIMUTH[view.name]
-    const across = view.name === 'side' ? size.z : size.x
+    const turn = requested && !view.keepAngle
+    const azimuth = turn
+      ? AZIMUTH[view.name]
+      : controls.current.getSpherical(new THREE.Spherical()).theta
+    // How wide the box looks from this angle.
+    const across = Math.abs(Math.cos(azimuth)) * size.x + Math.abs(Math.sin(azimuth)) * size.z
     const tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
     const fit = Math.max(size.y / 2 / tan, across / 2 / (tan * (width / height)))
     // Leave room for the toolbar, and keep some body around small muscles.
@@ -37,8 +48,8 @@ function CameraRig({ anatomy, primary, secondary, view, onFacing }) {
       center.z,
       true,
     )
-    onFacing(view.name)
-  }, [anatomy, primary, secondary, view, width, height, onFacing])
+    if (turn) onFacing(view.name)
+  }, [anatomy, view, width, height, onFacing])
 
   // Report the side the user has dragged round to.
   const track = useCallback(() => {
@@ -63,7 +74,18 @@ function Loading() {
   )
 }
 
-export default function Viewer({ layer, primary, secondary, view, onPick, onClear, onFacing }) {
+export default function Viewer({
+  layer,
+  primary,
+  secondary,
+  added,
+  hidden,
+  canAdd,
+  view,
+  onPick,
+  onClear,
+  onFacing,
+}) {
   const [anatomy, setAnatomy] = useState(null)
   const [hovered, setHovered] = useState(null)
   const tooltip = useRef(null)
@@ -72,15 +94,15 @@ export default function Viewer({ layer, primary, secondary, view, onPick, onClea
   useEffect(() => {
     setHovered(null)
     document.body.style.cursor = ''
-  }, [primary, view])
+  }, [primary, added, hidden, layer, view])
 
   const onHover = useCallback((hit, event) => {
     setHovered((prev) => (prev?.mesh === hit?.mesh ? prev : hit))
     if (hit && tooltip.current) {
       tooltip.current.style.transform = `translate(${event.clientX + 14}px, ${event.clientY + 14}px)`
     }
-    document.body.style.cursor = hit?.id ? 'pointer' : ''
-  }, [])
+    document.body.style.cursor = hit?.id && (!hit.bone || canAdd) ? 'pointer' : ''
+  }, [canAdd])
 
   return (
     <div className="absolute inset-x-0 top-0 bottom-24 @min-[480px]:bottom-14 md:@min-[400px]:bottom-14" onPointerLeave={() => onHover(null)}>
@@ -98,6 +120,8 @@ export default function Viewer({ layer, primary, secondary, view, onPick, onClea
             layer={layer}
             primary={primary}
             secondary={secondary}
+            added={added}
+            hidden={hidden}
             hovered={hovered}
             onPick={onPick}
             onClear={onClear}
@@ -105,13 +129,7 @@ export default function Viewer({ layer, primary, secondary, view, onPick, onClea
             onReady={setAnatomy}
           />
         </Suspense>
-        <CameraRig
-          anatomy={anatomy}
-          primary={primary}
-          secondary={secondary}
-          view={view}
-          onFacing={onFacing}
-        />
+        <CameraRig anatomy={anatomy} view={view} onFacing={onFacing} />
       </Canvas>
 
       {!anatomy && <Loading />}

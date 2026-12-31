@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { MUSCLES, GROUPS, EXERCISES, muscleById, exerciseById } from '../data'
+import { MUSCLES, GROUPS, EXERCISES, muscleById, exerciseById, itemById } from '../data'
 
 const matches = (query, ...text) => text.join(' ').toLowerCase().includes(query)
 
 const muscleMatches = (q, m) => !q || matches(q, m.name, m.latin, m.group)
 const exerciseMatches = (q, e) => !q || matches(q, e.name, ...e.primary.map((id) => muscleById[id].name))
 
-export default function Sidebar({ tab, onTab, selection, onSelect, onClose, searchRef, open }) {
+export default function Sidebar({ tab, onTab, selection, onSelect, onToggle, onClose, searchRef, open }) {
   const [query, setQuery] = useState('')
-  const [shown, setShown] = useState(selection)
+  // Only a change of the item being read scrolls the list or resets the search.
+  const reading = selection ? `${selection.type}/${selection.focus}` : ''
+  const [shown, setShown] = useState(reading)
   const listRef = useRef(null)
   const q = query.trim().toLowerCase()
 
@@ -16,35 +18,54 @@ export default function Sidebar({ tab, onTab, selection, onSelect, onClose, sear
   const exercises = EXERCISES.filter((e) => exerciseMatches(q, e))
 
   // A selection made elsewhere must not stay hidden behind an old search.
-  if (shown !== selection) {
-    setShown(selection)
+  if (shown !== reading) {
+    setShown(reading)
+    const item = selection && (selection.type === 'muscle' ? itemById : exerciseById)[selection.focus]
     const visible =
-      !selection ||
-      (selection.type === 'muscle'
-        ? muscleMatches(q, muscleById[selection.id])
-        : exerciseMatches(q, exerciseById[selection.id]))
+      !item ||
+      item.bone ||
+      (selection.type === 'muscle' ? muscleMatches(q, item) : exerciseMatches(q, item))
     if (!visible) setQuery('')
   }
 
   useEffect(() => {
     listRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' })
     // `open`: a closed mobile drawer is display:none and cannot scroll.
-  }, [selection, tab, open])
+  }, [reading, tab, open])
 
   const row = (type, item, hint) => {
-    const active = selection?.type === type && selection.id === item.id
+    const active = selection?.type === type && selection.focus === item.id
+    const inSet = selection?.type === type && selection.ids.includes(item.id)
+    const addable = type === 'muscle' && selection?.type === 'muscle'
+    const last = inSet && selection.ids.length === 1
     return (
-      <li key={item.id}>
+      <li key={item.id} className="flex items-center gap-1">
         <button
           onClick={() => onSelect(type, item.id)}
           aria-pressed={active}
-          className={`w-full rounded-lg px-3 py-1.5 text-left text-sm transition-colors ${
-            active ? 'bg-orange-500/15 text-orange-300' : 'text-zinc-300 hover:bg-white/5'
+          className={`min-w-0 flex-1 rounded-lg px-3 py-1.5 text-left text-sm transition-colors ${
+            active
+              ? 'bg-orange-500/15 text-orange-300'
+              : inSet
+                ? 'bg-sky-500/10 text-sky-300'
+                : 'text-zinc-300 hover:bg-white/5'
           }`}
         >
           {item.name}
           {hint && <span className="block truncate text-xs text-zinc-500">{hint}</span>}
         </button>
+        {addable && (
+          <button
+            onClick={() => onToggle(item.id)}
+            disabled={last}
+            aria-label={`${inSet ? 'Remove' : 'Add'} ${item.name}`}
+            className={`shrink-0 rounded-lg px-2.5 py-1.5 text-sm hover:bg-white/10 ${
+              inSet ? 'text-sky-300' : 'text-zinc-500'
+            }`}
+          >
+            {inSet ? '✓' : '+'}
+          </button>
+        )}
       </li>
     )
   }
@@ -80,6 +101,17 @@ export default function Sidebar({ tab, onTab, selection, onSelect, onClose, sear
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape') return
+            // Esc leaves the search first; it must not also clear the selection.
+            e.preventDefault()
+            e.stopPropagation()
+            if (query) setQuery('')
+            else {
+              e.target.blur()
+              onClose()
+            }
+          }}
           placeholder={`Search ${tab}…  ( / )`}
           aria-label={`Search ${tab}`}
           className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-base md:text-sm

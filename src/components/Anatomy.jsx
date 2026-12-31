@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useMemo } from 'react'
 import { useThree } from '@react-three/fiber'
 import { useGLTF, Bvh } from '@react-three/drei'
 import * as THREE from 'three'
-import { muscleById, muscleForMesh } from '../data'
+import { itemById, muscleForMesh } from '../data'
+import { boneForMesh } from '../data/bones'
 
 export const MODEL_URL = '/models/ecorche.meshopt.glb'
 
@@ -16,6 +17,10 @@ const MATERIALS = {
   primary: standard({ color: '#ff6a1f', emissive: '#541a00' }),
   secondary: standard({ color: '#f5c542', emissive: '#3d2c00' }),
   faded: standard({ color: '#f5c542', transparent: true, opacity: 0.28, depthWrite: false }),
+  added: standard({ color: '#3b9eff', emissive: '#06223f' }),
+  // Paler, so a bone does not merge with a muscle lying on it.
+  addedBone: standard({ color: '#b8dcff', emissive: '#0e2233' }),
+  addedFaded: standard({ color: '#3b9eff', transparent: true, opacity: 0.28, depthWrite: false }),
   ghost: standard({ color: '#8a93a8', transparent: true, opacity: 0.07, depthWrite: false }),
 }
 
@@ -35,11 +40,11 @@ function useAnatomy() {
         name,
         bone,
         deep: layer === 'deep muscles',
-        id: bone ? null : muscleForMesh(name)?.id,
+        id: bone ? boneForMesh(name) : muscleForMesh(name)?.id,
       })
     })
 
-    // World-space bounds per muscle, for camera framing.
+    // World-space bounds per muscle or bone, for camera framing.
     const bounds = {}
     for (const p of parts) {
       if (!p.id) continue
@@ -54,6 +59,8 @@ export default function Anatomy({
   layer,
   primary,
   secondary,
+  added,
+  hidden,
   hovered,
   onPick,
   onClear,
@@ -69,53 +76,57 @@ export default function Anatomy({
     const { parts } = anatomy
     const selecting = primary.length > 0
     // A buried target is only visible if what covers it gets out of the way.
-    const xray = primary.some((id) => muscleById[id].buried)
-    // Assisting muscles stay solid unless they would cover a buried target.
-    const reveal = xray || secondary.some((id) => muscleById[id].buried)
+    const xray = primary.some((id) => itemById[id].buried)
+    // Assisting and added items stay solid unless they would cover a buried target.
+    const reveal = xray || [...secondary, ...added].some((id) => itemById[id].buried)
 
     for (const p of parts) {
       const { mesh } = p
       let material = MATERIALS.base
       let visible = true
       let pickable = true
+      const isPrimary = primary.includes(p.id)
+      const isSecondary = secondary.includes(p.id)
+      const isAdded = added.includes(p.id)
 
-      if (p.bone) {
+      if (isPrimary) material = MATERIALS.primary
+      else if (isSecondary) {
+        material = xray ? MATERIALS.faded : MATERIALS.secondary
+        pickable = !xray
+      } else if (isAdded) {
+        const covering = xray && !itemById[p.id].buried
+        material = covering ? MATERIALS.addedFaded : p.bone ? MATERIALS.addedBone : MATERIALS.added
+        pickable = !covering
+      } else if (p.bone) {
         if (selecting) material = MATERIALS.boneDim
-        if (hovered?.mesh === mesh) material = MATERIALS.hover
-      } else {
-        const isPrimary = primary.includes(p.id)
-        const isSecondary = secondary.includes(p.id)
-        const hidden = layer === 'skeleton' || (layer === 'deep' && !p.deep)
+      } else if (hidden || layer === 'skeleton' || (layer === 'deep' && !p.deep)) visible = false
+      else if (reveal) {
+        material = MATERIALS.ghost
+        pickable = false
+      } else if (hovered && hovered.id === p.id) material = MATERIALS.hover
+      else if (selecting) material = MATERIALS.dim
 
-        if (isPrimary) material = MATERIALS.primary
-        else if (isSecondary) {
-          material = xray ? MATERIALS.faded : MATERIALS.secondary
-          pickable = !xray
-        } else if (hidden) visible = false
-        else if (reveal) {
-          material = MATERIALS.ghost
-          pickable = false
-        } else if (hovered && hovered.id === p.id) material = MATERIALS.hover
-        else if (selecting) material = MATERIALS.dim
-      }
+      if (p.bone && hovered?.mesh === mesh) material = MATERIALS.hover
 
       mesh.material = material
       mesh.visible = visible
       mesh.userData.pickable = visible && pickable
-      // Outside the skeleton view bones block the ray but are not named.
-      mesh.userData.silent = p.bone && layer !== 'skeleton'
-      mesh.userData.muscleId = p.id
+      // Bones are named only where they are the subject: the skeleton view, with
+      // the other muscles hidden, or once selected. Elsewhere they only block.
+      mesh.userData.silent = p.bone && !(hidden || layer === 'skeleton' || isPrimary || isAdded)
+      mesh.userData.itemId = p.id
+      mesh.userData.bone = p.bone
     }
     invalidate()
-  }, [anatomy, layer, primary, secondary, hovered, invalidate])
+  }, [anatomy, layer, primary, secondary, added, hidden, hovered, invalidate])
 
   // undefined: the ray carries on to what is behind (no stopPropagation).
   // null: it stops here, with nothing to show.
   const pick = (e) => {
-    const { pickable, silent, muscleId, name } = e.object.userData
+    const { pickable, silent, itemId, bone, name } = e.object.userData
     if (!pickable) return undefined
     e.stopPropagation()
-    return silent ? null : { mesh: e.object, id: muscleId, name }
+    return silent ? null : { mesh: e.object, id: itemId, bone, name }
   }
 
   return (
@@ -131,7 +142,7 @@ export default function Anatomy({
             return
           }
           const hit = pick(e)
-          if (hit?.id) onPick(hit.id)
+          if (hit?.id) onPick(hit)
         }}
         onPointerMove={(e) => {
           if (e.pointerType === 'touch' || e.buttons) return

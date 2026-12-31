@@ -20,6 +20,7 @@
 - **Pick a muscle**, from the list or straight off the model.
 - **Turn the body** by dragging, zoom in, or jump to the front, side or back.
 - **Search** muscles and exercises by name.
+- **Compare structures.** Press **+** to add muscles to the selection and **Hide other muscles** to see just those on the skeleton. With the others hidden, tap a bone to add it too.
 
 ### Learn what a muscle does
 
@@ -56,7 +57,7 @@ Switch between all the muscles, only the deep ones, and the bare skeleton.
 | Key | Does |
 | --- | --- |
 | <kbd>/</kbd> | Search |
-| <kbd>Esc</kbd> | Clear the selection |
+| <kbd>Esc</kbd> | Close the search or menu, then clear the selection |
 
 The selection is part of the address, so you can bookmark or share it: as in [`#muscle/lats`](https://anatomy-app-ten.vercel.app/#muscle/lats) or [`#exercise/squat`](https://anatomy-app-ten.vercel.app/#exercise/squat). Back and Forward work too.
 
@@ -74,7 +75,7 @@ npm run dev
 | Command | Does |
 | --- | --- |
 | `npm run dev` | Start the development server |
-| `npm run check` | Check that every muscle mesh maps to exactly one entry and no reference is broken |
+| `npm run check` | Check the muscle and bone data against the model, and run the tests |
 | `npm run build` | Build the static site into `dist/` |
 
 ## Release it
@@ -106,6 +107,8 @@ Built with [React](https://react.dev/), [three.js](https://threejs.org/), [React
 | --- | --- |
 | `src/data/muscles.js` | Muscle text, and which model meshes each muscle covers |
 | `src/data/exercises.js` | Main and assisting muscles for each exercise |
+| `src/data/bones.js` | Which bone meshes make up each bone you can select |
+| `src/data/selection.js` | What is selected, and how it is written in the address |
 | `src/components/` | The 3D viewer, the list and the detail panel |
 | `public/models/` | The 3D model and its credits |
 

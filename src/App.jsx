@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Viewer from './components/Viewer'
 import Sidebar from './components/Sidebar'
 import DetailPanel from './components/DetailPanel'
-import { muscleById, exerciseById } from './data'
+import { muscleById, exerciseById, itemById } from './data'
+import * as selections from './data/selection'
 
 const NONE = []
 const VIEWS = ['front', 'side', 'back']
@@ -12,17 +13,22 @@ const LAYERS = [
   ['skeleton', 'Skeleton'],
 ]
 
-// The selection lives in the URL (#muscle/lats), so links and Back work.
-function readHash() {
-  const [type, id] = window.location.hash.slice(1).split('/')
-  const table = { muscle: muscleById, exercise: exerciseById }[type]
-  return table && Object.hasOwn(table, id) ? { type, id } : null
+// The selection lives in the URL (see data/selection.js), so links and Back work.
+const readHash = () => selections.parse(window.location.hash)
+
+const idsOf = (selection) => {
+  if (!selection) return NONE
+  if (selection.type === 'muscle') return selection.ids
+  const e = exerciseById[selection.focus]
+  return [...e.primary, ...e.secondary]
 }
 
+/** Where the camera should go to show a selection. */
 function viewFor(selection) {
-  if (selection?.type === 'muscle') return muscleById[selection.id].view
-  if (selection?.type === 'exercise') return muscleById[exerciseById[selection.id].primary[0]].view
-  return 'front'
+  let name = 'front'
+  if (selection?.type === 'muscle') name = itemById[selection.focus].view
+  if (selection?.type === 'exercise') name = muscleById[exerciseById[selection.focus].primary[0]].view
+  return { name, ids: idsOf(selection) }
 }
 
 function Segmented({ options, value, onChange, label }) {
@@ -49,28 +55,61 @@ export default function App() {
   const [tab, setTab] = useState(() => (readHash()?.type === 'exercise' ? 'exercises' : 'muscles'))
   const [layer, setLayer] = useState('all')
   // A new object on every request, so pressing the current view re-frames.
-  const [view, setView] = useState(() => ({ name: viewFor(readHash()) }))
+  const [view, setView] = useState(() => viewFor(readHash()))
   // The side the camera is on, which dragging can change without a new request.
   const [facing, setFacing] = useState(view.name)
   const [menuOpen, setMenuOpen] = useState(false)
+  // A bone tapped on the model, waiting for the user to add it.
+  const [offer, setOffer] = useState(null)
   const searchRef = useRef(null)
+  const shown = useRef(selection)
 
   const show = useCallback((next) => {
+    const before = shown.current
+    shown.current = next
     setSelection(next)
-    if (!next) return
+    setOffer(null)
+    if (!next) {
+      if (before) setView((v) => ({ name: v.name, ids: NONE }))
+      return
+    }
     setTab(next.type === 'exercise' ? 'exercises' : 'muscles')
-    setView({ name: viewFor(next) })
+    if (!selections.keepsCamera(before, next)) setView(viewFor(next))
   }, [])
+
+  // `replace` is for changes that Back should not step through.
+  const go = useCallback(
+    (next, { replace = false } = {}) => {
+      const hash = selections.format(next)
+      if (replace) window.history.replaceState(null, '', hash)
+      // An unchanged hash fires no event, so show it directly.
+      if (replace || window.location.hash === hash) show(next)
+      else window.location.hash = hash
+    },
+    [show],
+  )
 
   const select = useCallback(
     (type, id) => {
-      const hash = `#${type}/${id}`
-      // An unchanged hash fires no event, so show it again directly.
-      if (window.location.hash === hash) show({ type, id })
-      else window.location.hash = hash
+      const pick = type === 'exercise' ? selections.pickExercise : selections.pick
+      const next = pick(selection, id)
+      const reading = selection?.type === type && next.ids === selection.ids
+      const again = window.location.hash === selections.format(next)
+      go(next, { replace: reading })
+      // Picking the only selected item again re-frames it.
+      if (again && next.ids.length === 1) setView(viewFor(next))
       setMenuOpen(false)
     },
-    [show],
+    [selection, go],
+  )
+
+  // Adds or removes an item without closing the list or moving the camera.
+  const toggle = useCallback(
+    (id) => {
+      const has = selection?.type === 'muscle' && selection.ids.includes(id)
+      go(has ? selections.remove(selection, id) : selections.add(selection, id))
+    },
+    [selection, go],
   )
 
   const clear = useCallback(() => {
@@ -80,7 +119,34 @@ export default function App() {
     show(null)
   }, [show])
 
-  const pickOnModel = useCallback((id) => select('muscle', id), [select])
+  const dismiss = useCallback(() => {
+    if (offer) setOffer(null)
+    else if (selections.canDismiss(selection)) clear()
+  }, [offer, selection, clear])
+
+  const canAdd = selection?.type === 'muscle'
+  // Hiding the others looks like the skeleton layer, and the two stay in step.
+  const hidden = selection?.hidden ?? false
+  const isolated = hidden || layer === 'skeleton'
+
+  const chooseLayer = (next) => {
+    setLayer(next)
+    if (hidden && next !== 'skeleton') go(selections.toggleHidden(selection))
+  }
+
+  const toggleOthers = () => {
+    if (isolated && layer === 'skeleton') setLayer('all')
+    if (hidden || !isolated) go(selections.toggleHidden(selection))
+  }
+
+  const pickOnModel = useCallback(
+    ({ id, bone, name }) => {
+      if (!bone) select('muscle', id)
+      else if (canAdd && selection.ids.includes(id)) select('muscle', id)
+      else if (canAdd) setOffer({ id, name })
+    },
+    [canAdd, selection, select],
+  )
 
   useEffect(() => {
     const sync = () => show(readHash())
@@ -95,8 +161,10 @@ export default function App() {
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape') {
-        setMenuOpen(false)
-        clear()
+        // Close whatever is open on top before clearing the selection.
+        if (menuOpen) setMenuOpen(false)
+        else if (offer) setOffer(null)
+        else clear()
       } else if (e.key === '/' && e.target.tagName !== 'INPUT') {
         e.preventDefault()
         setMenuOpen(true)
@@ -105,16 +173,19 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [clear])
+  }, [clear, menuOpen, offer])
 
-  const [primary, secondary] = useMemo(() => {
-    if (selection?.type === 'muscle') return [[selection.id], NONE]
-    if (selection?.type === 'exercise') {
-      const e = exerciseById[selection.id]
-      return [e.primary, e.secondary]
+  const focus = selection?.focus
+  const [primary, secondary, added] = useMemo(() => {
+    if (selection?.type === 'muscle') {
+      return [[selection.focus], NONE, selection.ids.filter((id) => id !== selection.focus)]
     }
-    return [NONE, NONE]
-  }, [selection])
+    if (selection?.type === 'exercise') {
+      const e = exerciseById[focus]
+      return [e.primary, e.secondary, NONE]
+    }
+    return [NONE, NONE, NONE]
+  }, [selection, focus])
 
   return (
     <div className="flex h-dvh w-screen overflow-hidden text-zinc-100">
@@ -132,6 +203,7 @@ export default function App() {
           onTab={setTab}
           selection={selection}
           onSelect={select}
+          onToggle={toggle}
           onClose={() => setMenuOpen(false)}
           searchRef={searchRef}
           open={menuOpen}
@@ -144,9 +216,12 @@ export default function App() {
             layer={layer}
             primary={primary}
             secondary={secondary}
+            added={added}
+            hidden={hidden}
+            canAdd={canAdd}
             view={view}
             onPick={pickOnModel}
-            onClear={clear}
+            onClear={dismiss}
             onFacing={setFacing}
           />
 
@@ -154,16 +229,36 @@ export default function App() {
             Muscle Anatomy Explorer
           </h1>
 
+          {offer && (
+            <div
+              role="group"
+              aria-label="Add a bone"
+              className="absolute inset-x-0 bottom-28 mx-auto flex w-fit items-center gap-2 rounded-lg bg-zinc-900
+                py-1.5 pl-3 pr-1.5 text-xs ring-1 ring-white/10 md:bottom-16"
+            >
+              <span className="first-letter:uppercase">{offer.name}</span>
+              <button
+                onClick={() => toggle(offer.id)}
+                className="rounded-md bg-orange-600 px-3 py-1.5 font-medium"
+              >
+                Add {itemById[offer.id].name.toLowerCase()}
+              </button>
+              <button onClick={() => setOffer(null)} aria-label="Dismiss" className="px-2 text-lg leading-none text-zinc-400">
+                ×
+              </button>
+            </div>
+          )}
+
           <div className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-wrap justify-center gap-2 px-2">
             <div className="pointer-events-auto">
-              <Segmented label="Layers" options={LAYERS} value={layer} onChange={setLayer} />
+              <Segmented label="Layers" options={LAYERS} value={hidden ? 'skeleton' : layer} onChange={chooseLayer} />
             </div>
             <div className="pointer-events-auto">
               <Segmented
                 label="View"
                 options={VIEWS.map((v) => [v, v])}
                 value={facing}
-                onChange={(name) => setView({ name })}
+                onChange={(name) => setView({ name, ids: idsOf(selection) })}
               />
             </div>
             <button
@@ -176,14 +271,25 @@ export default function App() {
           </div>
         </div>
 
+        {/* A muscle panel has a fixed height on phones, so adding to it does
+            not resize (and so re-frame) the model. */}
         {selection && (
           <aside
-            className="max-h-[45dvh] min-h-0 shrink-0 border-t border-white/10 bg-zinc-900 flex flex-col
-              lg:max-h-none lg:w-80 lg:border-l lg:border-t-0
-              min-[800px]:landscape:max-h-none min-[800px]:landscape:w-80
-              min-[800px]:landscape:border-l min-[800px]:landscape:border-t-0"
+            className={`${canAdd ? 'h-[45dvh]' : 'max-h-[45dvh]'} min-h-0 shrink-0 border-t border-white/10
+              bg-zinc-900 flex flex-col lg:h-auto lg:max-h-none lg:w-80 lg:border-l lg:border-t-0
+              min-[800px]:landscape:h-auto min-[800px]:landscape:max-h-none min-[800px]:landscape:w-80
+              min-[800px]:landscape:border-l min-[800px]:landscape:border-t-0`}
           >
-            <DetailPanel key={selection.id} selection={selection} onSelect={select} onClose={clear} />
+            <DetailPanel
+              selection={selection}
+              onSelect={select}
+              onToggle={toggle}
+              onFocus={(id) => go(selections.focusOn(selection, id), { replace: true })}
+              isolated={isolated}
+              onHide={toggleOthers}
+              onFit={() => setView({ name: facing, ids: idsOf(selection), keepAngle: true })}
+              onClose={clear}
+            />
           </aside>
         )}
       </main>
