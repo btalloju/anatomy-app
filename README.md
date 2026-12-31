@@ -1,23 +1,104 @@
+<div align="center">
+
 # Muscle Anatomy Explorer
 
-Pick a muscle on a 3D anatomical model, or pick an exercise to see what it works.
+**Pick a muscle or an exercise and see it on a 3D body.**
+
+43 muscles · 50 exercises · runs in the browser
+
+<img src="docs/images/hero.webp" width="100%" alt="The body turning full circle with the Squat selected: quadriceps and glutes in orange, assisting muscles in yellow, everything else see-through">
+
+<sub>3D model: <a href="https://github.com/Charleeh/ecorche">Écorché</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. See <a href="#licence-and-credits">licence and credits</a>.</sub>
+
+</div>
+
+## What you can do
+
+- **Pick an exercise** to see the main muscles in orange and the assisting ones in yellow, as with the Squat above.
+- **Pick a muscle**, from the list or straight off the model.
+- **Turn the body** by dragging, zoom in, or jump to the front, side or back.
+- **Search** muscles and exercises by name.
+
+### Learn what a muscle does
+
+Each muscle has its anatomical name, its job, the exercises that train it and the muscles that oppose it. Most also list common problems and how to look after them.
+
+<img src="docs/images/muscle.webp" width="100%" alt="The chest selected and highlighted in orange, with a side panel describing the pectoralis major and listing exercises such as Bench Press and Incline Press">
+
+### See what's underneath
+
+Select a deep muscle and whatever covers it turns see-through.
+
+<img src="docs/images/deep-muscle.webp" width="100%" alt="A back view with the rhomboids in orange, visible between the shoulder blades through the faded outer muscles">
+
+### Peel back the layers
+
+<div align="center">
+<table>
+  <tr>
+    <th>Muscles</th>
+    <th>Deep</th>
+    <th>Skeleton</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/layer-muscles.webp" width="240" alt="The whole body with all its muscles"></td>
+    <td><img src="docs/images/layer-deep.webp" width="240" alt="The skeleton with only the deep muscles"></td>
+    <td><img src="docs/images/layer-skeleton.webp" width="240" alt="The bare skeleton"></td>
+  </tr>
+</table>
+</div>
+
+### Use it on your phone
+
+<div align="center">
+  <img src="docs/images/phone-detail.webp" width="270" alt="Phone view of the Pull-Up, with the lats in orange and a details sheet below the body">
+  &nbsp;&nbsp;
+  <img src="docs/images/phone-browse.webp" width="270" alt="Phone view with the muscle list open in a drawer">
+</div>
+
+## Shortcuts and links
+
+| Key | Does |
+| --- | --- |
+| <kbd>/</kbd> | Search |
+| <kbd>Esc</kbd> | Clear the selection |
+
+The selection is part of the address, so you can bookmark or share it: add `#muscle/lats` or `#exercise/squat` to the app's URL. Back and Forward work too.
+
+## Run it
+
+Needs Node.js 20.19+ or 22.12+.
 
 ```sh
+git clone https://github.com/btalloju/anatomy-app.git
+cd anatomy-app
 npm install
 npm run dev
-npm run check   # every muscle mesh maps to exactly one entry; no broken references
-npm run build
 ```
 
-- `src/data/muscles.js`: muscle text and which model meshes each one covers
-- `src/data/exercises.js`: primary and assisting muscles per exercise
+| Command | Does |
+| --- | --- |
+| `npm run dev` | Start the development server |
+| `npm run check` | Check that every muscle mesh maps to exactly one entry and no reference is broken |
+| `npm run build` | Build the static site into `dist/` |
+
+## How it's put together
+
+Built with [React](https://react.dev/), [three.js](https://threejs.org/), [React Three Fiber](https://r3f.docs.pmnd.rs/), [Tailwind CSS](https://tailwindcss.com/) and [Vite](https://vite.dev/). There is no backend.
+
+| Path | What's there |
+| --- | --- |
+| `src/data/muscles.js` | Muscle text, and which model meshes each muscle covers |
+| `src/data/exercises.js` | Main and assisting muscles for each exercise |
+| `src/components/` | The 3D viewer, the list and the detail panel |
+| `public/models/` | The 3D model and its credits |
 
 ## Licence and credits
 
 | What | Licence |
 | --- | --- |
 | Code, and the muscle and exercise text | [MIT](LICENSE.md) |
-| 3D model in `public/models/` | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| 3D model in `public/models/`, and the pictures of it in `docs/images/` | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 
 The model is used unmodified:
 
@@ -35,4 +116,4 @@ If you reuse the model:
 
 Full credits and the list of changes made to the source data are in [ATTRIBUTION.md](public/models/ATTRIBUTION.md).
 
-For learning only. Not medical advice.
+**For learning only. Not medical advice.**

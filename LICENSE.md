@@ -4,7 +4,7 @@ This repository holds two kinds of material under two licences.
 
 | What | Licence | Full text |
 | --- | --- | --- |
-| The 3D model and its data: `public/models/` | Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0) | [public/models/LICENSES/CC-BY-SA-4.0.txt](public/models/LICENSES/CC-BY-SA-4.0.txt) |
+| The 3D model and its data (`public/models/`), and pictures of the model (`docs/images/`) | Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0) | [public/models/LICENSES/CC-BY-SA-4.0.txt](public/models/LICENSES/CC-BY-SA-4.0.txt) |
 | Everything else: the code, and the muscle and exercise text | MIT | Below |
 
 The model is a third-party work and is **not** covered by the MIT licence. If you use it, or pictures of it, credit its authors and share changes under CC BY-SA 4.0. See [public/models/ATTRIBUTION.md](public/models/ATTRIBUTION.md).
