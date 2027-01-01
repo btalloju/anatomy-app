@@ -4,8 +4,35 @@
 import { exerciseById } from '../data/index.js'
 
 const SOURCES = ['assistant', 'paste', 'form']
+const NO_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+
+const pad = (n) => String(n).padStart(2, '0')
+export const localDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+
+/** What the review form's date and time inputs show, in local time. */
+export function inputsFor(performedAt) {
+  if (performedAt === undefined) return { date: localDate(new Date()), time: '' }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(performedAt)) return { date: performedAt, time: '' }
+  const at = new Date(Date.parse(performedAt))
+  if (Number.isNaN(at.getTime())) return { date: '', time: '' }
+  return { date: localDate(at), time: `${pad(at.getHours())}:${pad(at.getMinutes())}` }
+}
+
+// A time with no offset is local time. The form shows it as that, and so sends
+// it as that. Not one that rolls over, such as 30 February.
+export const isLocalTime = (performedAt) =>
+  NO_OFFSET.test(performedAt) && inputsFor(performedAt).date === performedAt.slice(0, 10)
+
+/** What the form sends for what its inputs show. */
+export function fromInputs({ date, time }) {
+  // A date alone is sent as it is. So is a missing one, to be refused.
+  if (!date || !time) return date
+  const [year, month, day] = date.split('-').map(Number)
+  const [hour, minute] = time.split(':').map(Number)
+  return new Date(year, month - 1, day, hour, minute).toISOString()
+}
 
 /** Where the `{` at `start` is closed, or -1. Braces inside strings do not count. */
 function closing(text, start) {

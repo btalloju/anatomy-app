@@ -1,7 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { EXERCISES, MUSCLES } from '../src/data/index.js'
-import { changeableIds, parsePaste, toPayload } from '../src/workouts/draft.js'
+import {
+  changeableIds,
+  fromInputs,
+  inputsFor,
+  isLocalTime,
+  parsePaste,
+  toPayload,
+} from '../src/workouts/draft.js'
 import { copyInstructions } from '../src/workouts/instructions.js'
 import { ALIASES } from '../src/workouts/names.js'
 import { validateWorkout } from '../src/workouts/validate.js'
@@ -155,4 +162,24 @@ test('the copied instructions carry the rules, the names and a valid example', (
   const read = parsePaste(text)
   assert.equal(read.ok, true)
   assert.deepEqual(validateWorkout(read.draft, { now }).errors, undefined)
+})
+
+// The assistant there cannot know this computer's offset, and a wrong one moves
+// the workout to another day.
+test('the copied instructions give no time with an offset', () => {
+  const text = copyInstructions()
+  assert.doesNotMatch(text, /T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2})/)
+  assert.match(parsePaste(text).draft.performedAt, /^\d{4}-\d{2}-\d{2}$/)
+})
+
+// The review form turns such a time into one with an offset. The API does not.
+test('a time pasted as the instructions ask is saved as local time', () => {
+  const [time] = copyInstructions().match(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/)
+  const { draft } = parsePaste(JSON.stringify({ performedAt: time, exercises: [{ name: 'Squat' }] }))
+  assert.ok(validateWorkout(draft, { now }).errors)
+  assert.equal(isLocalTime(draft.performedAt), true)
+  const performedAt = fromInputs(inputsFor(draft.performedAt))
+  const result = validateWorkout({ ...draft, performedAt }, { now })
+  assert.equal(result.errors, undefined)
+  assert.equal(result.workout.performedAt, new Date(2026, 0, 31, 18, 30).toISOString())
 })

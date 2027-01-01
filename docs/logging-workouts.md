@@ -34,13 +34,13 @@ Also:
    ```
 
 3. Read the photo, show every row, and wait for an OK.
-4. Send the workout, with its real date.
+4. Send the workout, with its real date. Send the date alone, as below, when the photo shows no time. When it shows one, add it with this computer's own offset (`2026-12-30T18:30:00+01:00`, with `+01:00` replaced by yours). A wrong offset can put the workout on another day, where a second copy is not noticed.
 
    ```sh
    curl -s -i http://127.0.0.1:5173/api/workouts \
      -H 'Content-Type: application/json' --data-binary @- <<'EOF'
    {
-     "performedAt": "2026-12-30T18:30:00+00:00",
+     "performedAt": "2026-12-30",
      "exercises": [
        { "name": "Squat", "sets": 4, "reps": 8, "weightKg": 80 },
        { "name": "Romanian Deadlift", "sets": 3, "as": "RDLs x3" },
@@ -75,14 +75,14 @@ curl -s -i -X DELETE -H 'Content-Type: application/json' http://127.0.0.1:5173/a
 
 Change or delete a workout only when the user asks. **History** in the app does both.
 
-`PUT` takes the same body as `POST`, not the stored form that `GET` returns (`rows`, with exercise ids). Send the whole workout: whatever is left out is lost, no `performedAt` moves it to now, and no `source` marks it as from an assistant.
+`PUT` takes the same body as `POST`, not the stored form that `GET` returns (`rows`, with exercise ids). Send the whole workout: whatever is left out is lost, no `performedAt` moves it to now, and no `source` marks it as from an assistant. Leave `sets` out of a row that `GET` shows with `"assumed": true`, or the mark is lost.
 
 ### Workout fields
 
 | Field | Value |
 | --- | --- |
 | `exercises` | A list of 1 to 100 rows. Required. |
-| `performedAt` | A date (`2026-12-30`) or a time with an offset (`2026-12-30T18:30:00+01:00`), not in the future. A past date means 18:00 that day. Today's date, or nothing, means now. |
+| `performedAt` | A date (`2026-12-30`) or a time with this computer's offset (`2026-12-30T18:30:00+01:00`), not in the future. A past date means 18:00 that day. Today's date, or nothing, means now. |
 | `allowDuplicate` | `true` saves a workout that matches one already saved. |
 | `source` | `assistant` (the default), `paste` or `form`. |
 
@@ -100,7 +100,7 @@ Change or delete a workout only when the user asks. **History** in the app does 
 
 Any other field is rejected, so a misspelled one is never dropped.
 
-A name matches an exercise or alias ignoring case, spaces, hyphens, plurals and a trailing equipment tag such as `(Barbell)`. Nothing else is matched: "Front Squat" is not a Squat.
+A name matches an exercise or alias ignoring case, spaces, hyphens, apostrophes, plurals and a trailing equipment tag such as `(Barbell)`. Nothing else is matched: "Front Squat" is not a Squat.
 
 A workout is a duplicate if one saved for the same day has the same rows, in any order: same exercise or muscles, effort, sets, reps and weight.
 

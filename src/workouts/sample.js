@@ -1,5 +1,5 @@
 // Made-up workouts for the built site, which has no history of its own. They are
-// dated back from `now`, so the body always shows every band.
+// dated back from `now`, so the body shows every band when they are loaded.
 const HOUR = 3600e3
 
 const done = (exercise, sets, reps, weightKg) => ({

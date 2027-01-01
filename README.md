@@ -56,7 +56,7 @@ Switch between all the muscles, only the deep ones, and the bare skeleton.
 
 Switch from **Explore** to **Recovery** to see which muscles are still recovering from your workouts. Muscles are grey until you log something, then shaded by the estimated time left: rose (up to 24 h), red (up to 48 h) or dark crimson (over 48 h). The **Still recovering** list says the same in words, and selecting a muscle shows which sessions caused its colour.
 
-Each set counts fully for an exercise's main muscles and half for its assisting ones, and that load halves every 24 hours. Reps and weight are saved but do not change the colour. These are estimates chosen for this app, not measurements of your body, and grey does not mean safe: only that nothing logged is still counting.
+Each set counts fully for an exercise's main muscles and half for its assisting ones, and that load halves every 24 hours, up to a cap of 8. An activity the app does not list counts by its effort (light, moderate or hard adds 2, 4 or 8), not its sets. Reps and weight are saved but do not change the colour. These are estimates chosen for this app, not measurements of your body, and grey does not mean safe: only that nothing logged is still counting.
 
 Logging works only in the app you [run yourself](#run-it). The [live demo](https://anatomy-app-ten.vercel.app/#recovery) shows made-up sample workouts and cannot be changed.
 
@@ -72,10 +72,10 @@ Logging works only in the app you [run yourself](#run-it). The [live demo](https
 
 Workouts are saved in one file on your computer, `~/.anatomy-app/workouts.json`, outside this folder. Copy it to back it up, or delete it to erase everything. If the app cannot read it, it says so and leaves it unchanged.
 
-To use another file, for trying things out, set `ANATOMY_DATA_FILE`:
+To use another file, for trying things out, set `ANATOMY_DATA_FILE`. Give that copy another port too, since your normal app holds 5173:
 
 ```sh
-ANATOMY_DATA_FILE=/tmp/workouts.json npm run dev
+ANATOMY_DATA_FILE=/tmp/workouts.json npm run dev -- --port 5180
 ```
 
 The app runs at `http://127.0.0.1:5173`, and only this computer can reach it. It does not start if that port is taken, so that an assistant never sends a workout to the wrong server.
