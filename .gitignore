@@ -4,3 +4,4 @@ dist
 *.local
 v1-backup
 .claude/
+*.mcpb

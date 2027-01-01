@@ -1,0 +1,19 @@
+{
+  "manifest_version": "0.3",
+  "name": "anatomy-app",
+  "version": "0.1.0",
+  "description": "Log workouts to the anatomy app running on this computer",
+  "author": { "name": "btalloju" },
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.js"],
+      "env": { "ANATOMY_APP_URL": "${user_config.app_url}" }
+    }
+  },
+  "user_config": {
+    "app_url": { "type": "string", "title": "App address", "description": "Where the anatomy app runs", "default": "http://127.0.0.1:5173" }
+  }
+}
