@@ -181,7 +181,7 @@ const MUSCLE_LIST = [
     { antagonists: ['deep-calf'], injuries: ['Tendinopathy', 'Strain with ankle sprains'],
       care: 'Balance work, especially after a sprain.' }),
   m('foot', 'Foot Muscles', 'Intrinsic muscles of the foot', 'Hips & Legs', 'front',
-    /(of foot$|hallucis brevis$|^(abductor hallucis|(oblique|transverse) head of adductor hallucis|flexor digitorum brevis)$)/,
+    /(of foot$|hallucis brevis$|^(abductor hallucis|(oblique|transverse) head of adductor hallucis|(flexor|extensor) digitorum brevis|quadratus plantae)$)/,
     'Support the arches and control the toes.',
     { injuries: ['Plantar heel pain'], care: 'Short-foot drills and some barefoot balance work.' }),
 

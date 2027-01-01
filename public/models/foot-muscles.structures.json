@@ -1,0 +1,44 @@
+[
+ {
+  "name": "Left extensor digitorum brevis",
+  "layer": "superficial muscles",
+  "side": "left",
+  "source": "BodyParts3D 3.0",
+  "fma": "FMA51143"
+ },
+ {
+  "name": "Right extensor digitorum brevis",
+  "layer": "superficial muscles",
+  "side": "right",
+  "source": "BodyParts3D 3.0",
+  "fma": "FMA51142"
+ },
+ {
+  "name": "Left quadratus plantae",
+  "layer": "deep muscles",
+  "side": "left",
+  "source": "BodyParts3D 3.0",
+  "fma": "FMA37466"
+ },
+ {
+  "name": "Right quadratus plantae",
+  "layer": "deep muscles",
+  "side": "right",
+  "source": "BodyParts3D 3.0",
+  "fma": "FMA37465"
+ },
+ {
+  "name": "Dorsal interossei of left foot",
+  "layer": "deep muscles",
+  "side": "left",
+  "source": "BodyParts3D 3.0",
+  "fma": "FMA74141"
+ },
+ {
+  "name": "Dorsal interossei of right foot",
+  "layer": "deep muscles",
+  "side": "right",
+  "source": "BodyParts3D 3.0",
+  "fma": "FMA74140"
+ }
+]

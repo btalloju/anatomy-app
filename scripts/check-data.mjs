@@ -3,8 +3,8 @@ import { MUSCLES, EXERCISES, muscleById, meshKey } from '../src/data/index.js'
 import { boneById } from '../src/data/bones.js'
 import { ATTACHMENTS, COMPLETE_BONES } from '../src/data/attachments.js'
 
-const structures = JSON.parse(
-  readFileSync(new URL('../public/models/ecorche.structures.json', import.meta.url)),
+const structures = ['ecorche', 'foot-muscles'].flatMap((model) =>
+  JSON.parse(readFileSync(new URL(`../public/models/${model}.structures.json`, import.meta.url))),
 )
 const problems = []
 const used = new Set()

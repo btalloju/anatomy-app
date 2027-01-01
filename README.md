@@ -111,7 +111,7 @@ Built with [React](https://react.dev/), [three.js](https://threejs.org/), [React
 | `src/data/attachments.js` | Which bones the shoulder muscles attach to, with sources |
 | `src/data/selection.js` | What is selected, and how it is written in the address |
 | `src/components/` | The 3D viewer, the list and the detail panel |
-| `public/models/` | The 3D model and its credits |
+| `public/models/` | The 3D model, the added foot muscles and their credits |
 
 ## Licence and credits
 
@@ -120,12 +120,14 @@ Built with [React](https://react.dev/), [three.js](https://threejs.org/), [React
 | Code, and the muscle and exercise text | [MIT](LICENSE.md) |
 | 3D model in `public/models/`, and the pictures of it in `docs/images/` | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 
-The model is used unmodified:
+The main model is used unmodified:
 
 > Écorché (github.com/Charleeh/ecorche), CC BY-SA 4.0. Based on BodyParts3D, © The Database Center for Life Science, CC BY 4.0, and Z-Anatomy by Gauthier Kervyn, CC BY-SA 4.0.
 
 - BodyParts3D, © The Database Center for Life Science licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/)
 - [Z-Anatomy](https://www.z-anatomy.com/), the libre 3D atlas of anatomy, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+
+Three foot muscles it lacks are in a second file, `foot-muscles.glb`, made from BodyParts3D release 3.0 and shared under CC BY-SA 4.0. `scripts/build-foot-model.mjs` builds it.
 
 If you reuse the model:
 

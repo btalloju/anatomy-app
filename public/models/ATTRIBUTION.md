@@ -47,3 +47,15 @@ The model in `model/` differs from the sources in these ways. [`tools/`](https:/
 - Code (`index.html`, `tools/`): **MIT**, full text in [MIT.txt](https://github.com/Charleeh/ecorche/blob/main/LICENSES/MIT.txt).
 
 There is no warranty for either. This is not a medical device and must not be used for diagnosis or treatment.
+
+## Added by this app: three foot muscles
+
+`foot-muscles.glb` and `foot-muscles.structures.json` are not part of Écorché. They add the extensor digitorum brevis, quadratus plantae (flexor accessorius) and dorsal interossei of both feet.
+
+- **Source:** BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International. Release 3.0, `BodyParts3D_3.0_obj_99.zip` from https://dbarchive.biosciencedbc.jp/data/bodyparts3d/20110915/, sha256 `5ca7f9c4e1663174dfedc8d5a4e8f7efdc7779fd3df307c2c85a4f768ccc5edc`.
+- **Changes:** each foot turned to match the release 4.0 bones; muscles shifted about 3.5 mm outward and 1 mm back to match their neighbours; loose fragments removed; triangles reduced; the extensor digitorum brevis swelled by 1.2 mm; the right foot mirrored from the left; vertex colours added for tissue tint and ambient occlusion. [`scripts/build-foot-model.mjs`](https://github.com/btalloju/anatomy-app/blob/main/scripts/build-foot-model.mjs) reproduces them.
+- **Licence:** CC BY-SA 4.0, as for the model above.
+
+No anatomist has checked how they sit.
+
+The build script adapts parts of Écorché's `tools/` code, under Écorché's MIT licence. The notice is at the top of the script.

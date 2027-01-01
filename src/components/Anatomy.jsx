@@ -5,7 +5,8 @@ import * as THREE from 'three'
 import { itemById, muscleForMesh } from '../data'
 import { boneForMesh } from '../data/bones'
 
-export const MODEL_URL = '/models/ecorche.meshopt.glb'
+// The second file holds the foot muscles the main model lacks.
+const MODEL_URLS = ['/models/ecorche.meshopt.glb', '/models/foot-muscles.glb']
 
 const standard = (props) => new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0, ...props })
 
@@ -24,25 +25,27 @@ const MATERIALS = {
   ghost: standard({ color: '#8a93a8', transparent: true, opacity: 0.07, depthWrite: false }),
 }
 
-/** Loads the model once and indexes every mesh by the muscle it belongs to. */
+/** Loads the models once and indexes every mesh by the muscle it belongs to. */
 function useAnatomy() {
-  const { scene } = useGLTF(MODEL_URL, false, true)
+  const models = useGLTF(MODEL_URLS, false, true)
 
   return useMemo(() => {
     const parts = []
-    scene.updateMatrixWorld(true)
-    scene.traverse((mesh) => {
-      if (!mesh.isMesh) return
-      const { name = mesh.name, layer } = mesh.userData
-      const bone = layer === 'skeleton'
-      parts.push({
-        mesh,
-        name,
-        bone,
-        deep: layer === 'deep muscles',
-        id: bone ? boneForMesh(name) : muscleForMesh(name)?.id,
+    for (const { scene } of models) {
+      scene.updateMatrixWorld(true)
+      scene.traverse((mesh) => {
+        if (!mesh.isMesh) return
+        const { name = mesh.name, layer } = mesh.userData
+        const bone = layer === 'skeleton'
+        parts.push({
+          mesh,
+          name,
+          bone,
+          deep: layer === 'deep muscles',
+          id: bone ? boneForMesh(name) : muscleForMesh(name)?.id,
+        })
       })
-    })
+    }
 
     // World-space bounds per muscle or bone, for camera framing.
     const bounds = {}
@@ -51,8 +54,10 @@ function useAnatomy() {
       bounds[p.id] ??= new THREE.Box3()
       bounds[p.id].expandByObject(p.mesh)
     }
-    return { scene, parts, bounds }
-  }, [scene])
+    const scenes = models.map((model) => model.scene)
+    // The first scene is the whole body, which is what the camera frames.
+    return { scene: scenes[0], scenes, parts, bounds }
+  }, [models])
 }
 
 export default function Anatomy({
@@ -131,8 +136,7 @@ export default function Anatomy({
 
   return (
     <Bvh firstHitOnly>
-      <primitive
-        object={anatomy.scene}
+      <group
         onClick={(e) => {
           if (e.delta > 6) return // the pointer was rotating the model
           // Hidden meshes still catch the ray, so the canvas sees no miss.
@@ -150,9 +154,13 @@ export default function Anatomy({
           if (hit !== undefined) onHover(hit, e.nativeEvent)
         }}
         onPointerOut={() => onHover(null)}
-      />
+      >
+        {anatomy.scenes.map((scene) => (
+          <primitive key={scene.uuid} object={scene} />
+        ))}
+      </group>
     </Bvh>
   )
 }
 
-useGLTF.preload(MODEL_URL, false, true)
+useGLTF.preload(MODEL_URLS, false, true)
