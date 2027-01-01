@@ -4,6 +4,9 @@ import { CameraControls, useProgress } from '@react-three/drei'
 import * as THREE from 'three'
 import Anatomy from './Anatomy'
 import { flyTo } from './camera'
+import { muscleById } from '../data'
+import { BANDS } from '../workouts/bands'
+import { bandOf, recoveryLook } from '../workouts/look'
 
 const AZIMUTH = { front: 0, side: Math.PI / 2, back: Math.PI }
 const FOV = 30
@@ -79,6 +82,10 @@ export default function Viewer({
   onPick,
   onClear,
   onFacing,
+  // The recovery view: `{ [muscleId]: band }` and the selected muscle.
+  bands,
+  selected,
+  onNeedAllLayers,
 }) {
   const [anatomy, setAnatomy] = useState(null)
   const [hovered, setHovered] = useState(null)
@@ -88,7 +95,17 @@ export default function Viewer({
   useEffect(() => {
     setHovered(null)
     document.body.style.cursor = ''
-  }, [primary, added, hidden, layer, view])
+  }, [primary, added, hidden, layer, view, selected])
+
+  // Asks for the Muscles layer when this one would not draw the selected muscle.
+  useEffect(() => {
+    if (!anatomy || !bands || !selected) return
+    const drawn = anatomy.parts.some(
+      (p) => p.id === selected && recoveryLook(p, { bands, selected, layer }).visible,
+    )
+    if (!drawn) onNeedAllLayers?.()
+    // Not on new `bands`, which arrive with every poll and change nothing here.
+  }, [anatomy, selected, layer])
 
   const onHover = useCallback((hit, event) => {
     setHovered((prev) => (prev?.mesh === hit?.mesh ? prev : hit))
@@ -97,6 +114,10 @@ export default function Viewer({
     }
     document.body.style.cursor = hit?.id && (!hit.bone || canAdd) ? 'pointer' : ''
   }, [canAdd])
+
+  // The recovery view names the muscle and its band, not the mesh.
+  let label = hovered?.name
+  if (bands && hovered) label = `${muscleById[hovered.id]?.name}: ${BANDS[bandOf(bands, hovered.id)].label}`
 
   return (
     <div className="absolute inset-x-0 top-0 bottom-24 @min-[480px]:bottom-14 md:@min-[400px]:bottom-14" onPointerLeave={() => onHover(null)}>
@@ -121,6 +142,8 @@ export default function Viewer({
             onClear={onClear}
             onHover={onHover}
             onReady={setAnatomy}
+            bands={bands}
+            selected={selected}
           />
         </Suspense>
         <CameraRig anatomy={anatomy} view={view} onFacing={onFacing} />
@@ -133,7 +156,7 @@ export default function Viewer({
         className={`fixed left-0 top-0 z-30 pointer-events-none rounded-md bg-zinc-950/90 px-2.5 py-1.5
           text-xs text-zinc-100 ring-1 ring-white/10 first-letter:uppercase ${hovered ? '' : 'hidden'}`}
       >
-        {hovered?.name}
+        {label}
       </div>
     </div>
   )

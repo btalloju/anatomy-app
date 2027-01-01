@@ -4,6 +4,8 @@ import { useGLTF, Bvh } from '@react-three/drei'
 import * as THREE from 'three'
 import { itemById, muscleForMesh } from '../data'
 import { boneForMesh } from '../data/bones'
+import { BANDS } from '../workouts/bands'
+import { recoveryLook } from '../workouts/look'
 
 // The second file holds the foot muscles the main model lacks.
 const MODEL_URLS = ['/models/ecorche.meshopt.glb', '/models/foot-muscles.glb']
@@ -23,6 +25,13 @@ const MATERIALS = {
   addedBone: standard({ color: '#b8dcff', emissive: '#0e2233' }),
   addedFaded: standard({ color: '#3b9eff', transparent: true, opacity: 0.28, depthWrite: false }),
   ghost: standard({ color: '#8a93a8', transparent: true, opacity: 0.07, depthWrite: false }),
+}
+
+// The recovery view: flat colours, so the model's own red cannot read as a band.
+const RECOVERY_MATERIALS = {
+  ...Object.fromEntries(Object.entries(BANDS).map(([id, { color }]) => [id, standard({ color })])),
+  ghost: MATERIALS.ghost,
+  bone: standard({ color: '#55555e' }),
 }
 
 /** Loads the models once and indexes every mesh by the muscle it belongs to. */
@@ -71,6 +80,9 @@ export default function Anatomy({
   onClear,
   onHover,
   onReady,
+  // Given together in the recovery view, in place of the selection props above.
+  bands,
+  selected,
 }) {
   const anatomy = useAnatomy()
   const invalidate = useThree((s) => s.invalidate)
@@ -79,6 +91,17 @@ export default function Anatomy({
 
   useLayoutEffect(() => {
     const { parts } = anatomy
+    // The meshes are shared by both views, so each sets every field it reads.
+    if (bands) {
+      for (const p of parts) {
+        const { material, visible, pickable, silent } = recoveryLook(p, { bands, selected, layer })
+        p.mesh.material = RECOVERY_MATERIALS[material]
+        p.mesh.visible = visible
+        Object.assign(p.mesh.userData, { pickable, silent, itemId: p.id, bone: p.bone })
+      }
+      invalidate()
+      return
+    }
     const selecting = primary.length > 0
     // A buried target is only visible if what covers it gets out of the way.
     const xray = primary.some((id) => itemById[id].buried)
@@ -123,7 +146,7 @@ export default function Anatomy({
       mesh.userData.bone = p.bone
     }
     invalidate()
-  }, [anatomy, layer, primary, secondary, added, hidden, hovered, invalidate])
+  }, [anatomy, layer, primary, secondary, added, hidden, hovered, bands, selected, invalidate])
 
   // undefined: the ray carries on to what is behind (no stopPropagation).
   // null: it stops here, with nothing to show.
