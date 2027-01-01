@@ -30,7 +30,8 @@ const MATERIALS = {
 // The recovery view: flat colours, so the model's own red cannot read as a band.
 const RECOVERY_MATERIALS = {
   ...Object.fromEntries(Object.entries(BANDS).map(([id, { color }]) => [id, standard({ color })])),
-  ghost: MATERIALS.ghost,
+  // Grey, not Explore's blue-grey: layered over each other, that reads as blue.
+  ghost: standard({ color: '#909090', transparent: true, opacity: 0.07, depthWrite: false }),
   bone: standard({ color: '#55555e' }),
 }
 

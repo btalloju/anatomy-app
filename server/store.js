@@ -16,7 +16,17 @@ export class StoreUnreadableError extends Error {
   }
 }
 
-export const dataPath = (env) => env.ANATOMY_DATA_FILE || join(homedir(), '.anatomy-app', 'workouts.json')
+/** Where the history is kept. An empty setting is refused: it was meant to name another file. */
+export function dataPath(env) {
+  const path = env.ANATOMY_DATA_FILE
+  if (path === undefined) return join(homedir(), '.anatomy-app', 'workouts.json')
+  if (!path.trim()) {
+    throw new Error(
+      'ANATOMY_DATA_FILE is set but empty. Give it a file path, or unset it to use ~/.anatomy-app/workouts.json.',
+    )
+  }
+  return path
+}
 
 async function read(path) {
   let data

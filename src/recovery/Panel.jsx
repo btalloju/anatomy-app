@@ -1,6 +1,6 @@
 import { muscleById } from '../data'
 import { BANDS } from '../workouts/bands'
-import { readyPhrase } from '../workouts/describe'
+import { readyPhrase, timeLeft } from '../workouts/describe'
 import { heading, strongButton, tag, when } from './ui'
 
 function Swatch({ band }) {
@@ -12,8 +12,6 @@ function Swatch({ band }) {
     />
   )
 }
-
-const timeLeft = (hours) => (hours < 1 ? 'under 1 h left' : `${Math.round(hours)} h left`)
 
 // A custom row's name and sets come from the file unchecked.
 function done({ sets, effort, role }) {

@@ -1,44 +1,23 @@
 // Every saved workout, newest first. The file can be edited by hand, so nothing
 // in it is shown without checking what it is.
 import { useState } from 'react'
-import { exerciseById } from '../data'
+import { rowAmounts, rowTitle } from '../workouts/describe'
 import { changeableIds } from '../workouts/draft'
 import { button, heading, strongButton, tag, when } from './ui'
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 const text = (value, otherwise) => (typeof value === 'string' && value ? value : otherwise)
 
-const title = (row) => {
-  if (!isObject(row)) return 'Unreadable row'
-  if (row.exercise !== undefined) {
-    if (Object.hasOwn(exerciseById, row.exercise)) return exerciseById[row.exercise].name
-    return 'Unknown exercise'
-  }
-  if (row.custom !== undefined) return text(row.custom, 'Unnamed activity')
-  return text(row.note, 'Unreadable row')
-}
-
-function amounts({ sets, reps, weightKg, effort }) {
-  return [
-    Number.isFinite(sets) && `${sets} ${sets === 1 ? 'set' : 'sets'}`,
-    Number.isFinite(reps) && `${reps} ${reps === 1 ? 'rep' : 'reps'}`,
-    Number.isFinite(weightKg) && `${weightKg} kg`,
-    typeof effort === 'string' && `${effort.toLowerCase()} effort`,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-}
-
 function HistoryRow({ row }) {
   const known = isObject(row)
   return (
     <li className="text-sm">
       <p className="flex flex-wrap items-center gap-x-2 wrap-anywhere text-zinc-200">
-        {title(row)}
+        {rowTitle(row)}
         {known && row.note !== undefined && <span className={tag}>note</span>}
         {known && Boolean(row.assumed) && <span className={tag}>assumed</span>}
       </p>
-      {known && amounts(row) && <p className="text-xs text-zinc-400">{amounts(row)}</p>}
+      {rowAmounts(row) && <p className="text-xs text-zinc-400">{rowAmounts(row)}</p>}
       {known && typeof row.as === 'string' && (
         <p className="text-xs wrap-anywhere text-zinc-500">As written: {row.as}</p>
       )}

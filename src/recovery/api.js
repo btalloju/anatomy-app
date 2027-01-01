@@ -25,7 +25,7 @@ export async function listWorkouts() {
   }
 }
 
-/** `{ ok, duplicate?, errors?, error? }`. A write is never given up on early. */
+/** `{ ok, workout?, duplicate?, errors?, error? }`. A write is never given up on early. */
 export async function writeWorkout(method, id, payload) {
   try {
     const res = await fetch(`/api/workouts${workoutPath(id)}`, {
@@ -34,8 +34,8 @@ export async function writeWorkout(method, id, payload) {
       body: payload && JSON.stringify(payload),
     })
     // A deletion is answered with no body.
-    const { duplicate, errors, error } = res.status === 204 ? {} : await res.json()
-    return { ok: res.ok, duplicate, errors, error }
+    const { workout, duplicate, errors, error } = res.status === 204 ? {} : await res.json()
+    return { ok: res.ok, workout, duplicate, errors, error }
   } catch {
     return { ok: false, error: NO_REPLY }
   }

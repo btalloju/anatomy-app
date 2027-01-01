@@ -153,3 +153,10 @@ test('dataPath follows ANATOMY_DATA_FILE, else the home folder', () => {
   assert.equal(dataPath({ ANATOMY_DATA_FILE: '/x' }), '/x')
   assert.ok(dataPath({}).endsWith(join('.anatomy-app', 'workouts.json')))
 })
+
+// An empty value would otherwise fall back to the real history without a word.
+test('dataPath refuses an ANATOMY_DATA_FILE that is set but empty', () => {
+  for (const value of ['', '   ']) {
+    assert.throws(() => dataPath({ ANATOMY_DATA_FILE: value }), /ANATOMY_DATA_FILE is set but empty/)
+  }
+})

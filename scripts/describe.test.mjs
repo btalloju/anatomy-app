@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {
   readyPhrase,
   recoveringList,
+  rowSummary,
+  timeLeft,
   uncolouredPhrase,
   underneathNote,
 } from '../src/workouts/describe.js'
@@ -97,4 +99,54 @@ test('light sessions that coloured it together have recovered', () => {
 
 test('what is left of a set from weeks ago does not count as colour', () => {
   assert.equal(chest(benched(720, 1), benched(20, 1)), TOO_LIGHT)
+})
+
+test('time left is rounded up, so it never reads as less than its band', () => {
+  assert.equal(timeLeft(0.4), 'under 1 h left')
+  assert.equal(timeLeft(1), '1 h left')
+  assert.equal(timeLeft(1.2), '2 h left')
+  assert.equal(timeLeft(24.3), '25 h left')
+  assert.equal(timeLeft(48), '48 h left')
+  assert.equal(timeLeft(48.3), '49 h left')
+})
+
+test('floating-point noise does not add an hour', () => {
+  assert.equal(timeLeft(48.00000000000001), '48 h left')
+  assert.equal(timeLeft(24.000000000004), '24 h left')
+})
+
+test('the hours shown agree with the band, either side of its limit', () => {
+  const hard = { custom: 'X', effort: 'hard', primary: ['lats'] }
+  // A load of 8 has 48 h left after a day, and a load of 4 has 24 h.
+  for (const row of [hard, { exercise: 'squat', sets: 4 }]) {
+    for (const minutes of [-1, 0, 1]) {
+      const at = new Date(+NOW - 24 * 3600e3 + minutes * 60e3)
+      const workouts = [{ id: 'w', performedAt: at.toISOString(), rows: [row] }]
+      for (const { band, hoursLeft } of Object.values(recovery(workouts, NOW))) {
+        // Under an hour has no number to compare.
+        if (!band || hoursLeft < 1) continue
+        const shown = Number.parseInt(timeLeft(hoursLeft), 10)
+        const limit = { light: 24, moderate: 48, heavy: 72 }[band]
+        assert.ok(shown <= limit && shown > limit - 24, `${band} ${hoursLeft} read as ${shown}`)
+      }
+    }
+  }
+})
+
+test('a saved row is named in one line', () => {
+  assert.equal(
+    rowSummary({ exercise: 'squat', sets: 4, reps: 8, weightKg: 80, as: 'SQ' }),
+    'Squat · 4 sets · 8 reps · 80 kg',
+  )
+  assert.equal(rowSummary({ exercise: 'squat', sets: 1, reps: 1 }), 'Squat · 1 set · 1 rep')
+  assert.equal(rowSummary({ custom: 'Climbing', effort: 'Hard', primary: ['lats'] }), 'Climbing · hard effort')
+  assert.equal(rowSummary({ note: 'Stretching' }), 'Stretching')
+})
+
+test('a hand-edited row is named without failing', () => {
+  assert.equal(rowSummary(null), 'Unreadable row')
+  assert.equal(rowSummary('junk'), 'Unreadable row')
+  assert.equal(rowSummary({}), 'Unreadable row')
+  assert.equal(rowSummary({ exercise: 'constructor', sets: '4' }), 'Unknown exercise')
+  assert.equal(rowSummary({ custom: 7, effort: {} }), 'Unnamed activity')
 })

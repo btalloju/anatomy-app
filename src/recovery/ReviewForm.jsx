@@ -3,10 +3,11 @@
 // dropped without being seen.
 import { useEffect, useId, useRef, useState } from 'react'
 import { EXERCISES, MUSCLES, muscleById } from '../data'
+import { rowSummary } from '../workouts/describe'
 import { fromInputs, inputsFor, isLocalTime, localDate } from '../workouts/draft'
 import { matchExercise } from '../workouts/names'
 import { validateWorkout } from '../workouts/validate'
-import { button, caption, field, heading, strongButton, tag } from './ui'
+import { button, caption, field, heading, strongButton, tag, when } from './ui'
 
 const KINDS = { exercise: 'Listed exercise', custom: 'Custom activity', note: 'Note' }
 const FIELDS = {
@@ -21,6 +22,8 @@ const NUMBERS = [
 ]
 const EFFORTS = ['light', 'moderate', 'hard']
 const DECIMAL = /^\s*\d+(\.\d+)?\s*$/
+// The reply stays in sight above the buttons, so a long match is cut short.
+const MATCHED_ROWS = 3
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 
@@ -255,9 +258,27 @@ function Row({ number, row, typed, errors, listId, onChange, onRemove }) {
   )
 }
 
+/** The saved workout that the one being saved matches: its date and first rows. */
+function Matched({ workout }) {
+  const rows = Array.isArray(workout?.rows) ? workout.rows : []
+  const date = when(workout?.performedAt)
+  const more = rows.length - MATCHED_ROWS
+  return (
+    <>
+      <p>Already saved for that day{date && `: ${date}`}</p>
+      <ul className="mt-1 text-zinc-400">
+        {rows.slice(0, MATCHED_ROWS).map((row, i) => (
+          <li key={i}>{rowSummary(row)}</li>
+        ))}
+        {more > 0 && <li>and {more} more</li>}
+      </ul>
+    </>
+  )
+}
+
 /**
  * `draft` is read once, so that nothing arriving later resets what is typed.
- * `onSave(payload)` resolves to `{ ok, duplicate?, errors?, error? }`.
+ * `onSave(payload)` resolves to `{ ok, workout?, duplicate?, errors?, error? }`.
  */
 export default function ReviewForm({ title, draft, onSave, onDone, onCancel }) {
   const listId = useId()
@@ -412,12 +433,16 @@ export default function ReviewForm({ title, draft, onSave, onDone, onCancel }) {
       <div className="sticky bottom-0 border-t border-white/10 bg-zinc-900 px-3 py-2">
         <div role="status" className="text-xs wrap-anywhere text-zinc-100">
           {reply?.duplicate && (
-            <p className="mb-2 flex flex-wrap items-center gap-2">
-              Already saved for that day
-              <button type="button" onClick={() => save({ allowDuplicate: true })} className={button}>
+            <div className="mb-2">
+              <Matched workout={reply.workout} />
+              <button
+                type="button"
+                onClick={() => save({ allowDuplicate: true })}
+                className={`${button} mt-1.5`}
+              >
                 Save anyway
               </button>
-            </p>
+            </div>
           )}
           {reply && !reply.ok && (
             <ul className="mb-2">
