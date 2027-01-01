@@ -3,6 +3,7 @@ import { Canvas, useThree } from '@react-three/fiber'
 import { CameraControls, useProgress } from '@react-three/drei'
 import * as THREE from 'three'
 import Anatomy from './Anatomy'
+import { flyTo } from './camera'
 
 const AZIMUTH = { front: 0, side: Math.PI / 2, back: Math.PI }
 const FOV = 30
@@ -39,15 +40,8 @@ function CameraRig({ anatomy, view, onFacing }) {
     // Leave room for the toolbar, and keep some body around small muscles.
     const distance = whole ? fit * 1.22 : Math.max(fit * 1.5, 1.5)
 
-    controls.current.setLookAt(
-      center.x + Math.sin(azimuth) * distance,
-      center.y,
-      center.z + Math.cos(azimuth) * distance,
-      center.x,
-      center.y,
-      center.z,
-      true,
-    )
+    const position = new THREE.Vector3(Math.sin(azimuth), 0, Math.cos(azimuth))
+    flyTo(controls.current, position.multiplyScalar(distance).add(center), center)
     if (turn) onFacing(view.name)
   }, [anatomy, view, width, height, onFacing])
 
