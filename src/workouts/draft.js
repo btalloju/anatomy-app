@@ -57,6 +57,23 @@ export function parsePaste(text) {
   return { ok: true, draft: { ...draft, source: 'paste' } }
 }
 
+/**
+ * The ids by which a workout can be replaced or deleted: those that one entry
+ * has and no other. The file may be hand-edited.
+ */
+export function changeableIds(workouts) {
+  const seen = new Set()
+  const repeated = new Set()
+  for (const workout of workouts) {
+    const id = workout?.id
+    if (typeof id !== 'string' || !id) continue
+    if (seen.has(id)) repeated.add(id)
+    seen.add(id)
+  }
+  // Not Set's own difference(), which older phone browsers lack.
+  return new Set([...seen].filter((id) => !repeated.has(id)))
+}
+
 const pick = (row, ...fields) =>
   Object.fromEntries(fields.filter((f) => row[f] !== undefined).map((f) => [f, row[f]]))
 

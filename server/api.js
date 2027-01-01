@@ -82,6 +82,13 @@ function idIn(path) {
 function indexOf(workouts, id) {
   const index = workouts.findIndex((workout) => workout?.id === id)
   if (index < 0) throw notFound()
+  // A hand-edited file can repeat an id. Which one is meant cannot be told.
+  if (workouts.findLastIndex((workout) => workout?.id === id) !== index) {
+    throw refuse(
+      409,
+      'More than one workout has this id, so nothing was changed. Give each its own id in the workout file.',
+    )
+  }
   return index
 }
 

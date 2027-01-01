@@ -456,7 +456,7 @@ export default function ReviewForm({ title, draft, onSave, onDone, onCancel }) {
           <button type="button" disabled={busy || !checked.ok} onClick={() => save()} className={strongButton}>
             Save
           </button>
-          <button type="button" onClick={onCancel} className={button}>
+          <button type="button" disabled={busy} onClick={onCancel} className={button}>
             Cancel
           </button>
           {!checked.ok && <span className={`${tag} ml-auto`}>Not ready to save</span>}

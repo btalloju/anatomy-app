@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { EXERCISES, MUSCLES } from '../src/data/index.js'
-import { parsePaste, toPayload } from '../src/workouts/draft.js'
+import { changeableIds, parsePaste, toPayload } from '../src/workouts/draft.js'
 import { copyInstructions } from '../src/workouts/instructions.js'
 import { ALIASES } from '../src/workouts/names.js'
 import { validateWorkout } from '../src/workouts/validate.js'
@@ -121,6 +121,20 @@ test('hand-edited entries give a payload that says what is wrong', () => {
     [null, 0, 1, 2],
   )
   assert.deepEqual(toPayload({ id: 'w2', rows: null }).exercises, [])
+})
+
+test('only an id that one entry has can be edited or deleted', () => {
+  const ids = changeableIds([
+    { id: 'once' },
+    { id: 'twice' },
+    null,
+    'text',
+    {},
+    { id: '' },
+    { id: 7 },
+    { id: 'twice', rows: null },
+  ])
+  assert.deepEqual([...ids], ['once'])
 })
 
 test('the rules are the six numbered ones', () => {

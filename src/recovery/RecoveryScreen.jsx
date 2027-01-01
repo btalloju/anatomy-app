@@ -31,6 +31,9 @@ export default function RecoveryScreen() {
   // shows, so a poll cannot reset it.
   const [sheet, setSheet] = useState(null)
   const opened = useRef(0)
+  // True while a write is running. What started it then stays open, or its
+  // outcome would be lost, and a "cancelled" workout saved all the same.
+  const writing = useRef(false)
   const [copied, setCopied] = useState(false)
   // Never in the address: that would put what was trained into links and history.
   const [selected, setSelected] = useState(null)
@@ -64,7 +67,7 @@ export default function RecoveryScreen() {
     setAsked((n) => n + 1)
     setView({ name: muscleById[id].view, ids: [id] })
     // The explanation is under the history. An open form is left alone.
-    setSheet((open) => (open?.type === 'history' ? null : open))
+    setSheet((open) => (open?.type === 'history' && !writing.current ? null : open))
   }, [])
 
   const clear = useCallback(() => {
@@ -96,7 +99,7 @@ export default function RecoveryScreen() {
   // Escape closes what is on top first.
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key !== 'Escape' || e.isComposing) return
+      if (e.key !== 'Escape' || e.isComposing || writing.current) return
       if (covered) closeSheet()
       else clear()
     }
@@ -117,6 +120,15 @@ export default function RecoveryScreen() {
     } catch {
       // Some browsers refuse. Then the text is shown, to be copied by hand.
       openSheet({ type: 'instructions' })
+    }
+  }
+
+  const during = async (write) => {
+    writing.current = true
+    try {
+      return await write()
+    } finally {
+      writing.current = false
     }
   }
 
@@ -141,21 +153,24 @@ export default function RecoveryScreen() {
     </div>
   )
 
-  const form = (title, draft, save) => (
+  const save = (payload) => during(() => add(payload))
+
+  const form = (title, draft, onSave) => (
     <ReviewForm
       key={sheet.key}
       title={title}
       draft={draft}
-      onSave={save}
+      onSave={onSave}
       onDone={closeSheet}
       onCancel={closeSheet}
     />
   )
 
   const sheets = {
-    add: () => form('Add workout', NEW_WORKOUT, add),
-    review: () => form('Check before saving', sheet.draft, add),
-    edit: () => form('Edit workout', sheet.draft, (payload) => replace(sheet.id, payload)),
+    add: () => form('Add workout', NEW_WORKOUT, save),
+    review: () => form('Check before saving', sheet.draft, save),
+    edit: () =>
+      form('Edit workout', sheet.draft, (payload) => during(() => replace(sheet.id, payload))),
     paste: () => (
       <PasteJson
         key={sheet.key}
@@ -170,7 +185,7 @@ export default function RecoveryScreen() {
         loaded={loaded}
         readOnly={readOnly}
         onEdit={(workout) => openSheet({ type: 'edit', id: workout.id, draft: toPayload(workout) })}
-        onDelete={remove}
+        onDelete={(id) => during(() => remove(id))}
         onClose={closeSheet}
       />
     ),
@@ -197,8 +212,9 @@ export default function RecoveryScreen() {
   }
 
   return (
-    // The browser's own focus ring is blue, and colour here means a band.
-    <div className="flex h-dvh w-screen overflow-hidden text-zinc-100 **:focus-visible:outline-zinc-300">
+    // The browser's own focus ring and highlights are blue, and colour here
+    // means a band. The date fields' own highlight is in index.css.
+    <div className="recovery flex h-dvh w-screen overflow-hidden text-zinc-100 selection:bg-zinc-600 selection:text-white **:focus-visible:outline-zinc-300">
       <main className="flex min-w-0 flex-1 flex-col lg:flex-row min-[800px]:landscape:flex-row">
         <div className="@container relative min-h-0 flex-1">
           <Viewer

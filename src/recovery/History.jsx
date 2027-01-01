@@ -2,6 +2,7 @@
 // in it is shown without checking what it is.
 import { useState } from 'react'
 import { exerciseById } from '../data'
+import { changeableIds } from '../workouts/draft'
 import { button, heading, strongButton, tag, when } from './ui'
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -54,6 +55,7 @@ export default function History({ workouts, loaded, readOnly, onEdit, onDelete, 
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(null)
   const newestFirst = [...workouts].sort((a, b) => time(b) - time(a))
+  const changeable = changeableIds(workouts)
 
   async function remove(id) {
     setBusy(true)
@@ -68,7 +70,7 @@ export default function History({ workouts, loaded, readOnly, onEdit, onDelete, 
     <section aria-label="History" className="p-3">
       <header className="flex items-center justify-between gap-2">
         <h2 className={`${heading} mb-0!`}>History</h2>
-        <button type="button" onClick={onClose} className={button}>
+        <button type="button" disabled={busy} onClick={onClose} className={button}>
           Close
         </button>
       </header>
@@ -84,8 +86,9 @@ export default function History({ workouts, loaded, readOnly, onEdit, onDelete, 
       )}
       <ul className="mt-2 space-y-2">
         {newestFirst.map((workout, i) => {
-          // Only an entry with an id can be replaced or deleted.
           const id = text(workout?.id, null)
+          // Without an id of its own, an entry cannot be replaced or deleted.
+          const canChange = !readOnly && changeable.has(id)
           const date = when(workout?.performedAt)
           return (
             <li key={`${i} ${id}`} className="rounded-lg border border-white/10 p-2.5">
@@ -101,10 +104,11 @@ export default function History({ workouts, loaded, readOnly, onEdit, onDelete, 
               ) : (
                 <p className="mt-1.5 text-sm text-zinc-400">No readable exercises.</p>
               )}
-              {!readOnly && id && asking !== id && (
+              {canChange && asking !== id && (
                 <div className="mt-2 flex gap-2">
                   <button
                     type="button"
+                    disabled={busy}
                     onClick={() => onEdit(workout)}
                     aria-label={`Edit workout of ${date ?? 'unknown date'}`}
                     className={button}
@@ -113,6 +117,7 @@ export default function History({ workouts, loaded, readOnly, onEdit, onDelete, 
                   </button>
                   <button
                     type="button"
+                    disabled={busy}
                     onClick={() => setAsking(id)}
                     aria-label={`Delete workout of ${date ?? 'unknown date'}`}
                     className={button}
@@ -121,13 +126,13 @@ export default function History({ workouts, loaded, readOnly, onEdit, onDelete, 
                   </button>
                 </div>
               )}
-              {!readOnly && id && asking === id && (
+              {canChange && asking === id && (
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-zinc-100">
                   Delete this workout?
                   <button type="button" disabled={busy} onClick={() => remove(id)} className={strongButton}>
                     Delete
                   </button>
-                  <button type="button" onClick={() => setAsking(null)} className={button}>
+                  <button type="button" disabled={busy} onClick={() => setAsking(null)} className={button}>
                     Keep
                   </button>
                 </div>

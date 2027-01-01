@@ -359,6 +359,28 @@ test('an unknown id or path is not found, and changes nothing', async (t) => {
   assert.equal(await file(), before)
 })
 
+test('an id that two entries share is neither replaced nor deleted', async (t) => {
+  const entry = (id, day) => ({
+    id,
+    performedAt: `2027-01-0${day}T12:00:00.000Z`,
+    source: 'form',
+    rows: [{ exercise: 'squat', sets: day, assumed: false }],
+  })
+  const workouts = [entry('twice', 1), entry('once', 2), entry('twice', 3)]
+  const { call, file } = await api(t, JSON.stringify({ version: 1, workouts }))
+  const before = await file()
+
+  for (const [method, body] of [['PUT', SQUAT], ['DELETE']]) {
+    const reply = await call(method, '/workouts/twice', { body })
+    assert.equal(reply.status, 409, method)
+    assert.match(reply.body.error, /more than one workout has this id/i)
+    assert.equal(await file(), before, method)
+  }
+
+  assert.equal((await call('PUT', '/workouts/once', { body: SQUAT })).status, 200)
+  assert.equal((await call('DELETE', '/workouts/once')).status, 204)
+})
+
 test('a query string is ignored', async (t) => {
   const { call } = await api(t)
   assert.equal((await call('GET', '/workouts?t=1')).status, 200)

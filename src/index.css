@@ -12,3 +12,27 @@ body,
 canvas {
   touch-action: none;
 }
+
+/* The highlighted part of a date or time field, neutral in the Recovery view.
+   Current Chrome matches only :focus-within here, and other browsers :focus.
+   Kept apart, so that refusing one selector does not lose the other. */
+.recovery input::-webkit-datetime-edit-year-field:focus-within,
+.recovery input::-webkit-datetime-edit-month-field:focus-within,
+.recovery input::-webkit-datetime-edit-day-field:focus-within,
+.recovery input::-webkit-datetime-edit-hour-field:focus-within,
+.recovery input::-webkit-datetime-edit-minute-field:focus-within,
+.recovery input::-webkit-datetime-edit-ampm-field:focus-within,
+.recovery input::-webkit-datetime-edit-meridiem-field:focus-within {
+  background: #52525b;
+  color: #fff;
+}
+.recovery input::-webkit-datetime-edit-year-field:focus,
+.recovery input::-webkit-datetime-edit-month-field:focus,
+.recovery input::-webkit-datetime-edit-day-field:focus,
+.recovery input::-webkit-datetime-edit-hour-field:focus,
+.recovery input::-webkit-datetime-edit-minute-field:focus,
+.recovery input::-webkit-datetime-edit-ampm-field:focus,
+.recovery input::-webkit-datetime-edit-meridiem-field:focus {
+  background: #52525b;
+  color: #fff;
+}
