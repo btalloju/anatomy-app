@@ -97,15 +97,15 @@ export default function Viewer({
     document.body.style.cursor = ''
   }, [primary, added, hidden, layer, view, selected])
 
-  // Asks for the Muscles layer when this one would not draw the selected muscle.
+  // Selecting a muscle the current layer does not draw asks for the Muscles layer.
+  // `layer` is read but not watched: one the user picks afterwards stays picked.
   useEffect(() => {
     if (!anatomy || !bands || !selected) return
     const drawn = anatomy.parts.some(
       (p) => p.id === selected && recoveryLook(p, { bands, selected, layer }).visible,
     )
     if (!drawn) onNeedAllLayers?.()
-    // Not on new `bands`, which arrive with every poll and change nothing here.
-  }, [anatomy, selected, layer])
+  }, [anatomy, selected])
 
   const onHover = useCallback((hit, event) => {
     setHovered((prev) => (prev?.mesh === hit?.mesh ? prev : hit))
