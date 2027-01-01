@@ -37,7 +37,7 @@ Format:
 - A row with a listed name may also have "sets" (1 to 30), "reps" (1 to 1000), "weightKg" (0 to 1000) and "as" (the text as written in the photo).
 - An activity that is not listed also needs "primary" (a list of muscle ids) and "effort" ("light", "moderate" or "hard"), and may have "secondary" muscle ids.
 - A note, which counts for nothing, is a "name" with "note": true, and no sets, reps or weight.
-- "performedAt" is the day of the workout as "2026-01-31". Add a time only if the photo shows one, as "2026-01-31T18:30", with no offset and no "Z": the app reads it as my local time. It cannot be in the future. Leave it out only if the workout is from today and has no time.
+- "performedAt" is the day of the workout as "2026-01-31". Add a time only if the photo shows one, as "2026-01-31T18:30", with no offset and no "Z": the app reads it as my local time. It cannot be in the future. Always include it, as the date alone when no time is shown.
 - Do not add any other fields.
 
 Example (use the real date, not this one):

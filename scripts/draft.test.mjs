@@ -158,6 +158,8 @@ test('the copied instructions carry the rules, the names and a valid example', (
   for (const alias of Object.keys(ALIASES)) assert.ok(text.includes(alias), alias)
   for (const { id } of MUSCLES) assert.ok(text.includes(id), id)
   assert.doesNotMatch(text, /\bsore/i)
+  // A date left out means the moment of saving, which can save twice across midnight.
+  assert.doesNotMatch(text, /leave it out/i)
 
   const read = parsePaste(text)
   assert.equal(read.ok, true)

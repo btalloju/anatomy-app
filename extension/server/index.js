@@ -31,7 +31,7 @@ const row = z.looseObject({
 
 const workout = z.looseObject({
   performedAt: text(
-    'When it was done. Send the date alone ("2026-12-30") when no time is shown. If a time is shown, add this computer\'s own offset ("2026-12-30T18:30:00+01:00", with yours), never a copied one; if you do not know it, send the date alone. A wrong offset can put a workout on another day, where a second copy is not noticed. Leave out only for a workout from today with no time.',
+    'When it was done. Send the date alone ("2026-12-30") when no time is shown. If a time is shown, add this computer\'s own offset ("2026-12-30T18:30:00+01:00", with yours), never a copied one; if you do not know it, send the date alone. A wrong offset can put a workout on another day, where a second copy is not noticed.',
   ),
   exercises: z.array(row).describe('1 to 100 rows.'),
   allowDuplicate: z

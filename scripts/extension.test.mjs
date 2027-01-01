@@ -11,11 +11,19 @@ import { createStore } from '../server/store.js'
 import { DEFAULT_URL, addWorkout, appUrl, getNames, listWorkouts } from '../extension/server/tools.js'
 
 const URL_ = 'http://app.test:5180'
-const CLOSED =
-  'The anatomy app is not running. Start it with `npm run dev` in the project folder, then try again. Nothing was saved.'
-const OTHER = `Something else is answering at ${URL_}. Nothing was saved.`
+const DOWN =
+  'The anatomy app is not running. Start it with `npm run dev` in the project folder, then try again.'
+const ELSE = `Something else is answering at ${URL_}.`
+// A listing says nothing about saving: after a lost reply to an add, it would be
+// taken as the answer about that add.
+const CLAIM = /saved|changed/i
 const PING = [200, { app: 'anatomy-app' }]
-const ALL = [getNames, listWorkouts, (ctx) => addWorkout({ exercises: [{ name: 'Squat' }] }, ctx)]
+// Each tool, and what it adds to a failure.
+const ALL = [
+  [getNames, ' Nothing was saved.'],
+  [listWorkouts, ''],
+  [(ctx) => addWorkout({ exercises: [{ name: 'Squat' }] }, ctx), ' Nothing was saved.'],
+]
 
 const local = (...parts) => new Date(...parts).toISOString()
 
@@ -38,9 +46,9 @@ const app = (routes) => fake({ 'GET /api/ping': PING, ...routes })
 const posted = (calls) => calls.filter((call) => call.method !== 'GET')
 
 test('says how to start the app when nothing answers', async () => {
-  for (const tool of ALL) {
+  for (const [tool, claim] of ALL) {
     const { ctx, calls } = fake({ 'GET /api/ping': new TypeError('fetch failed') })
-    assert.deepEqual(await tool(ctx), { isError: true, text: CLOSED })
+    assert.deepEqual(await tool(ctx), { isError: true, text: `${DOWN}${claim}` })
     assert.equal(calls.length, 1)
   }
 })
@@ -55,9 +63,9 @@ test('sends nothing to something else on the port', async () => {
     [403, { error: 'Forbidden' }],
   ]
   for (const reply of replies) {
-    for (const tool of ALL) {
+    for (const [tool, claim] of ALL) {
       const { ctx, calls } = fake({ 'GET /api/ping': reply })
-      assert.deepEqual(await tool(ctx), { isError: true, text: OTHER })
+      assert.deepEqual(await tool(ctx), { isError: true, text: `${ELSE}${claim}` })
       assert.equal(calls.length, 1)
     }
   }
@@ -193,6 +201,20 @@ test('reports other invalid fields without asking which exercise', async () => {
   assert.doesNotMatch(text, /which they meant|Row/)
 })
 
+test('asks which exercise and says to show other changes when both are wrong', async () => {
+  const unknown = { row: 0, message: 'Unknown exercise "Front Squat". Use a listed name.', suggestions: ['Squat'] }
+  const field = 'Unknown field "weight". Send weights in kilograms as "weightKg".'
+  for (const row of [0, 1]) {
+    const errors = [{ row, message: field }, unknown]
+    const { ctx } = app({ 'POST /api/workouts': [422, { errors }] })
+    const { text } = await addWorkout({ exercises: [{ name: 'Front Squat' }, { name: 'Squat' }] }, ctx)
+    assert.match(text, /Ask the user which they meant\./)
+    assert.match(text, /Tell the user about any change to what they approved before sending it again\./)
+  }
+  const { ctx } = app({ 'POST /api/workouts': [422, { errors: [unknown] }] })
+  assert.doesNotMatch((await addWorkout({ exercises: [] }, ctx)).text, /Tell the user/)
+})
+
 test('sends the payload as it is and reports what was saved', async () => {
   const payload = {
     performedAt: '2027-01-01',
@@ -241,18 +263,32 @@ test('says when the workout was already saved', async () => {
 })
 
 test("passes on the server's error for any other refusal", async () => {
-  const error = 'The workout file is damaged. It has not been changed.'
+  const error = 'The request is over 64 KB.'
   const expected = { isError: true, text: `${error} Nothing was saved.` }
-  const add = app({ 'POST /api/workouts': [409, { error }] })
+  const add = app({ 'POST /api/workouts': [413, { error }] })
   assert.deepEqual(await addWorkout({ exercises: [] }, add.ctx), expected)
-  const list = app({ 'GET /api/workouts': [409, { error }] })
-  assert.deepEqual(await listWorkouts(list.ctx), expected)
   const names = app({ 'GET /api/catalogue': [500, { error }] })
   assert.deepEqual(await getNames(names.ctx), expected)
+  const list = app({ 'GET /api/workouts': [403, { error }] })
+  assert.deepEqual(await listWorkouts(list.ctx), { isError: true, text: error })
+
   const unreadable = app({ 'POST /api/workouts': [502, '<html>Bad gateway</html>'] })
   const result = await addWorkout({ exercises: [] }, unreadable.ctx)
   assert.equal(result.isError, true)
   assert.match(result.text, /502.*Nothing was saved\./)
+})
+
+test("leaves out the server's word on what changed when a listing fails", async () => {
+  const replies = [
+    [409, 'The workout file w.json is damaged (not valid JSON). It has not been changed.', 'The workout file w.json is damaged (not valid JSON).'],
+    [500, 'Something went wrong (EACCES). Nothing was changed.', 'Something went wrong (EACCES).'],
+  ]
+  for (const [status, error, text] of replies) {
+    const { ctx } = app({ 'GET /api/workouts': [status, { error }] })
+    assert.deepEqual(await listWorkouts(ctx), { isError: true, text })
+  }
+  const { ctx } = app({ 'GET /api/workouts': [502, '<html>Bad gateway</html>'] })
+  assert.deepEqual(await listWorkouts(ctx), { isError: true, text: 'The app replied with status 502.' })
 })
 
 test('does not claim nothing was saved when the reply to a send is lost', async () => {
@@ -263,13 +299,29 @@ test('does not claim nothing was saved when the reply to a send is lost', async 
     [200, '<html></html>'],
   ]
   for (const reply of lost) {
-    const { ctx, calls } = app({ 'POST /api/workouts': reply })
-    const { isError, text } = await addWorkout({ exercises: [{ name: 'Squat' }] }, ctx)
-    assert.equal(isError, true)
-    assert.match(text, /may or may not have been saved.*list_workouts/)
-    assert.doesNotMatch(text, /Nothing was saved/)
-    assert.equal(posted(calls).length, 1)
+    for (const allowDuplicate of [undefined, false, true]) {
+      const { ctx, calls } = app({ 'POST /api/workouts': reply })
+      const { isError, text } = await addWorkout({ exercises: [{ name: 'Squat' }], allowDuplicate }, ctx)
+      assert.equal(isError, true)
+      assert.match(text, /may or may not have been saved.*list_workouts/)
+      assert.match(text, /A later "Nothing was saved" speaks only for that later call\./)
+      // One matching entry is there already, so finding one proves nothing.
+      if (allowDuplicate) assert.match(text, /one matching entry was already there.*second copy/)
+      else assert.doesNotMatch(text, /second copy|already there/)
+      assert.equal(posted(calls).length, 1)
+    }
   }
+})
+
+test('a listing after a lost reply and a stopped app says nothing about the add', async () => {
+  const routes = { 'GET /api/ping': PING, 'POST /api/workouts': new TypeError('fetch failed') }
+  const { ctx } = fake(routes)
+  const add = await addWorkout({ exercises: [{ name: 'Squat' }] }, ctx)
+  assert.match(add.text, /may or may not have been saved/)
+  routes['GET /api/ping'] = new TypeError('fetch failed')
+  const list = await listWorkouts(ctx)
+  assert.deepEqual(list, { isError: true, text: DOWN })
+  assert.doesNotMatch(list.text, CLAIM)
 })
 
 // The real API, so that the replies read above are the ones it sends.
@@ -326,9 +378,12 @@ test('with the real API: a refused workout changes nothing', async (t) => {
 
 test('with the real API: a damaged file is reported and kept', async (t) => {
   const { ctx, saved } = await real(t, 'not json')
-  for (const result of [await addWorkout({ exercises: [{ name: 'Squat' }] }, ctx), await listWorkouts(ctx)]) {
-    assert.equal(result.isError, true)
-    assert.match(result.text, /is damaged.*Nothing was saved\./)
-  }
+  const add = await addWorkout({ exercises: [{ name: 'Squat' }] }, ctx)
+  assert.equal(add.isError, true)
+  assert.match(add.text, /is damaged.*Nothing was saved\./)
+  const list = await listWorkouts(ctx)
+  assert.equal(list.isError, true)
+  assert.match(list.text, /is damaged \(not valid JSON\)\.$/)
+  assert.doesNotMatch(list.text, CLAIM)
   assert.equal(await saved(), 'not json')
 })

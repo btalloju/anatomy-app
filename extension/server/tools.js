@@ -11,14 +11,23 @@ export function appUrl(env) {
 }
 
 const NOT_SAVED = 'Nothing was saved.'
-const NOT_RUNNING = `The anatomy app is not running. Start it with \`npm run dev\` in the project folder, then try again. ${NOT_SAVED}`
-// For a workout that was sent with no readable reply: it may be in the file.
-const UNKNOWN_RESULT =
-  'The workout was sent, but no readable reply came back, so it may or may not have been saved. Check with list_workouts before sending it again.'
+const NOT_RUNNING =
+  'The anatomy app is not running. Start it with `npm run dev` in the project folder, then try again.'
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 const ok = (text) => ({ isError: false, text })
 const failed = (text) => ({ isError: true, text })
+
+/** For a workout that was sent with no readable reply: it may be in the file. */
+function unknownResult(payload) {
+  const check =
+    payload?.allowDuplicate === true
+      ? 'It was sent with "allowDuplicate", so one matching entry was already there: check list_workouts for a second copy before sending it again.'
+      : 'Check with list_workouts before sending it again.'
+  return failed(
+    `The workout was sent, but no readable reply came back, so it may or may not have been saved. ${check} A later "Nothing was saved" speaks only for that later call.`,
+  )
+}
 
 /** A failed tool, thrown from wherever the calls to the app go wrong. */
 class Failure extends Error {}
@@ -47,7 +56,7 @@ const isSuccess = (status) => status >= 200 && status < 300
 
 function refusal({ status, body }) {
   const error = typeof body?.error === 'string' ? body.error : `The app replied with status ${status}.`
-  return new Failure(`${error} ${NOT_SAVED}`)
+  return new Failure(error)
 }
 
 /** Throws unless the anatomy app is what answers at the address. */
@@ -60,7 +69,7 @@ async function ping(ctx) {
   }
   if (protocol !== 'http:' && protocol !== 'https:') {
     throw new Failure(
-      `"${ctx.baseUrl}" is not a web address. Set the extension's App address to ${DEFAULT_URL}. ${NOT_SAVED}`,
+      `"${ctx.baseUrl}" is not a web address. Set the extension's App address to ${DEFAULT_URL}.`,
     )
   }
   let reply
@@ -71,7 +80,7 @@ async function ping(ctx) {
   }
   // Another web server on the port can also answer 200, so check who it is.
   if (!isSuccess(reply.status) || reply.body?.app !== 'anatomy-app') {
-    throw new Failure(`Something else is answering at ${ctx.baseUrl}. ${NOT_SAVED}`)
+    throw new Failure(`Something else is answering at ${ctx.baseUrl}.`)
   }
 }
 
@@ -87,13 +96,19 @@ async function read(ctx, path) {
   return reply.body
 }
 
+const notSaved = (message) => `${message} ${NOT_SAVED}`
+
+// A listing says nothing about saving: after a lost reply to an add, that would
+// be taken as the answer about the add. The server's own such words go too.
+const noClaim = (message) => message.replace(/ (Nothing was changed|It has not been changed)\./g, '')
+
 const tool =
-  (run) =>
+  (run, word = notSaved) =>
   async (...args) => {
     try {
       return await run(...args)
     } catch (error) {
-      if (error instanceof Failure) return failed(error.message)
+      if (error instanceof Failure) return failed(word(error.message))
       throw error
     }
   }
@@ -164,21 +179,22 @@ export const listWorkouts = tool(async (ctx) => {
         : 'An entry that could not be read.',
     )
   return ok(`Saved workouts, newest first, in this computer's time:\n\n${entries.join('\n\n')}`)
-})
+}, noClaim)
+
+const ASK = 'Ask the user which they meant.'
+const TELL = 'Tell the user about any change to what they approved before sending it again.'
 
 /** The API's reasons for a 422, and what to do about them. */
 function rejection(errors, payload) {
-  let unknown = false
+  const next = new Set()
   const lines = errors.map(({ row, message, suggestions }) => {
-    unknown ||= Boolean(suggestions) || String(message).startsWith('Unknown exercise')
+    const unknown = Boolean(suggestions) || String(message).startsWith('Unknown exercise')
+    next.add(unknown ? ASK : TELL)
     const name = payload?.exercises?.[row]?.name
     const where = Number.isInteger(row) ? `Row ${row + 1}${name ? ` ("${name}")` : ''}: ` : ''
     return `- ${where}${message}${suggestions ? ` Suggestions: ${list(suggestions)}.` : ''}`
   })
-  const next = unknown
-    ? 'Ask the user which they meant.'
-    : 'Tell the user about any change to what they approved before sending it again.'
-  return `The app refused this workout. ${NOT_SAVED}\n${lines.join('\n')}\n${next}`
+  return `The app refused this workout. ${NOT_SAVED}\n${lines.join('\n')}\n${[...next].sort().join('\n')}`
 }
 
 export const addWorkout = tool(async (payload, ctx) => {
@@ -187,12 +203,12 @@ export const addWorkout = tool(async (payload, ctx) => {
   try {
     reply = await call(ctx, '/api/workouts', { payload })
   } catch {
-    return failed(UNKNOWN_RESULT)
+    return unknownResult(payload)
   }
   const { status, body } = reply
   if (status === 422 && Array.isArray(body?.errors)) return failed(rejection(body.errors, payload))
   if (!isSuccess(status)) throw refusal(reply)
-  if (!isObject(body?.workout)) return failed(UNKNOWN_RESULT)
+  if (!isObject(body?.workout)) return unknownResult(payload)
 
   const { workout, duplicate, assumed } = body
   if (duplicate) {
