@@ -2,65 +2,80 @@
 // stdout carries the protocol, so log to stderr only.
 import { McpServer } from '@modelcontextprotocol/server'
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
+import * as z from 'zod'
+import { RULES } from './rules.js'
+import { addWorkout, appUrl, getNames, listWorkouts } from './tools.js'
 
-const DEFAULT_URL = 'http://127.0.0.1:5173'
+const ctx = { baseUrl: appUrl(process.env), fetch }
 
-// An unset setting can arrive empty or as the literal "${user_config.app_url}".
-const configured = (process.env.ANATOMY_APP_URL ?? '').trim()
-const appUrl = configured && !configured.includes('${') ? configured : DEFAULT_URL
+const text = (description) => z.string().optional().describe(description)
+const number = (description) => z.number().optional().describe(description)
+const muscles = (description) => z.array(z.string()).optional().describe(description)
 
-const START_HINT = 'Start it with `npm run dev` in the anatomy app folder, then try again.'
+// Loose objects, so that a field the app does not know reaches it and is refused
+// there, not silently dropped here. Ranges and values are the app's to check.
+const row = z.looseObject({
+  name: z.string().describe('A listed exercise name or alias, or what the activity is.'),
+  sets: number('A whole number from 1 to 30. Leave out if the photo does not say.'),
+  reps: number('A whole number from 1 to 1000.'),
+  weightKg: number('Kilograms, 0 to 1000.'),
+  as: text('The text as written in the photo.'),
+  effort: text('light, moderate or hard. Only for an activity that is not listed, which needs it.'),
+  primary: muscles('Main muscle ids. Only for an activity that is not listed, which needs it.'),
+  secondary: muscles('Assisting muscle ids. Only for an activity that is not listed.'),
+  note: z
+    .boolean()
+    .optional()
+    .describe('true keeps the row as a note, which counts for nothing and takes only "name" and "as".'),
+})
 
-async function checkConnection() {
-  let url
-  try {
-    url = new URL('/api/ping', appUrl)
-  } catch {
-    url = null
-  }
-  if (url?.protocol !== 'http:' && url?.protocol !== 'https:') {
-    return failed(`"${appUrl}" is not a web address. Set the extension's App address to ${DEFAULT_URL}.`)
-  }
+const workout = z.looseObject({
+  performedAt: text(
+    'When it was done. Send the date alone ("2026-12-30") when no time is shown. If a time is shown, add this computer\'s own offset ("2026-12-30T18:30:00+01:00", with yours), never a copied one; if you do not know it, send the date alone. A wrong offset can put a workout on another day, where a second copy is not noticed. Leave out only for a workout from today with no time.',
+  ),
+  exercises: z.array(row).describe('1 to 100 rows.'),
+  allowDuplicate: z
+    .boolean()
+    .optional()
+    .describe('true saves a copy of a workout already saved. Only if the user says it was a second session.'),
+  source: text('Leave out: the app records it as from an assistant.'),
+})
 
-  let response, body
-  try {
-    response = await fetch(url, { signal: AbortSignal.timeout(5000) })
-    body = await response.text()
-  } catch (error) {
-    console.error('anatomy-app:', error)
-    if (error.name === 'TimeoutError') {
-      return failed(`Nothing answered at ${appUrl} within 5 seconds. Restart the app and try again.`)
-    }
-    return failed(`Could not reach the anatomy app at ${appUrl}. ${START_HINT}`)
-  }
-
-  // Another web server on the port can also answer 200, so check who it is.
-  let reply
-  try {
-    reply = JSON.parse(body)
-  } catch {
-    reply = null
-  }
-  if (!response.ok || reply?.app !== 'anatomy-app') {
-    return failed(`Something else is answering at ${appUrl}, not the anatomy app. Stop it, or change the extension's App address.`)
-  }
-  return { content: [{ type: 'text', text: `Connected to the anatomy app at ${appUrl}` }] }
-}
-
-function failed(text) {
-  return { content: [{ type: 'text', text }], isError: true }
-}
+const reply = ({ isError, text }) => ({ content: [{ type: 'text', text }], isError })
 
 serveStdio(() => {
-  const server = new McpServer({ name: 'anatomy-app', version: '0.1.0' })
+  const server = new McpServer({ name: 'anatomy-app', version: '1.0.0' })
   server.registerTool(
-    'check_connection',
+    'get_exercise_names',
     {
-      title: 'Check connection',
-      description: 'Check that the anatomy app is running on this computer and can be reached.',
+      title: 'Get exercise names',
+      description: "The anatomy app's exercise names and aliases, and its muscle ids.",
       annotations: { readOnlyHint: true },
     },
-    checkConnection,
+    async () => reply(await getNames(ctx)),
+  )
+  server.registerTool(
+    'list_workouts',
+    {
+      title: 'List workouts',
+      description: 'The workouts saved in the anatomy app. They can only be edited or deleted in the app.',
+      annotations: { readOnlyHint: true },
+    },
+    async () => reply(await listWorkouts(ctx)),
+  )
+  server.registerTool(
+    'add_workout',
+    {
+      title: 'Add workout',
+      description: `Save one workout in the anatomy app on this computer. In these rules, "me" is the user.
+
+${RULES}
+
+Call get_exercise_names first. After saving, report what was saved, including assumed sets.`,
+      inputSchema: workout,
+      annotations: { readOnlyHint: false },
+    },
+    async (payload) => reply(await addWorkout(payload, ctx)),
   )
   return server
 }, { onerror: (error) => console.error('anatomy-app:', error) })

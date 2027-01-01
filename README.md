@@ -63,10 +63,31 @@ Logging works only in the app you [run yourself](#run-it). The [live demo](https
 | To log a workout | Do this |
 | --- | --- |
 | By hand | Press **Add workout** |
+| With Claude Desktop, on the same computer | [Install the extension](#claude-desktop-extension), attach a photo of the workout to a chat and check what it read before you OK it |
 | With Claude Code, on the same computer | Open it in this folder, give it a photo of the workout and check what it read before you OK it. It follows [docs/logging-workouts.md](docs/logging-workouts.md) |
 | With an assistant that cannot reach the app | Press **Copy instructions**, give it that text and the photo, and put its reply into **Paste JSON** |
 
 **History** lists every workout, to edit or delete.
+
+### Claude Desktop extension
+
+It lets a Claude Desktop chat read your exercise names and saved workouts, and add a workout. It only calls the app's local API, so the app must be running: it cannot start it, and edits and deletes stay in the app.
+
+1. Build the package from this folder. It makes `anatomy-app.mcpb`.
+
+   ```sh
+   cd extension
+   npm install
+   npx @anthropic-ai/mcpb@2.1.2 pack . ../anatomy-app.mcpb
+   cd ..
+   ```
+
+2. In Claude Desktop, open **Settings → Extensions → Advanced settings → Install Extension…** and choose that file.
+3. Start the app with `npm run dev`, then ask a chat to log a workout.
+
+Leave Claude Desktop asking before each **Add workout**, rather than always allowing it. It is a second check that nothing is saved before your OK. If you run the app on another port, change the extension's **App address** to match.
+
+After changing the extension, raise the `version` in `extension/manifest.json`, build the package again and reinstall it.
 
 ## Your workout data
 
@@ -142,6 +163,7 @@ Built with [React](https://react.dev/), [three.js](https://threejs.org/), [React
 | `src/recovery/` | The Recovery view, its forms and the history |
 | `src/workouts/` | The recovery model, name matching, validation and the demo's sample workouts |
 | `server/` | The local API and the workout file |
+| `extension/` | The Claude Desktop extension, with its own `package.json` |
 | `public/models/` | The 3D model, the added foot muscles and their credits |
 
 ## Licence and credits
