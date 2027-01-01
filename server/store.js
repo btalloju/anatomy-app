@@ -1,10 +1,13 @@
 // The workout history: one JSON file outside the repo. It is the only copy, so
 // anything unexpected stops with an error instead of being written over.
+import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 const VERSION = 1
+// Fails on bad bytes; reading them loosely would save replacement characters.
+const utf8 = new TextDecoder('utf-8', { fatal: true })
 
 export class StoreUnreadableError extends Error {
   constructor(path, reason, options) {
@@ -18,11 +21,13 @@ export const dataPath = (env) => env.ANATOMY_DATA_FILE || join(homedir(), '.anat
 async function read(path) {
   let data
   try {
-    data = JSON.parse(await readFile(path, 'utf8'))
+    data = JSON.parse(utf8.decode(await readFile(path)))
   } catch (cause) {
     // Only a missing file means there is no history yet.
     if (cause.code === 'ENOENT') return { version: VERSION, workouts: [] }
-    const reason = cause instanceof SyntaxError ? 'is damaged (not valid JSON)' : `could not be read (${cause.code})`
+    let reason = `could not be read (${cause.code})`
+    if (cause instanceof SyntaxError) reason = 'is damaged (not valid JSON)'
+    if (cause.code === 'ERR_ENCODING_INVALID_ENCODED_DATA') reason = 'is damaged (not valid UTF-8)'
     throw new StoreUnreadableError(path, reason, { cause })
   }
   if (data?.version > VERSION) {
@@ -36,7 +41,8 @@ async function read(path) {
 
 // Replaces the file in one step, so a crash leaves the old one or the new one.
 async function write(path, data) {
-  const temp = `${path}.${process.pid}.tmp`
+  // One name per write: a shared one lets two writers mix their bytes.
+  const temp = `${path}.${process.pid}.${randomUUID()}.tmp`
   await mkdir(dirname(path), { recursive: true })
   try {
     await writeFile(temp, `${JSON.stringify(data, null, 2)}\n`, { flush: true })

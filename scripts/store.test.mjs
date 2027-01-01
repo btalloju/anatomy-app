@@ -1,6 +1,7 @@
 // Temporary folders only: no test may reach the real data file.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -49,6 +50,20 @@ test('20 updates at once all survive', async (t) => {
   assert.deepEqual(await ids(store), wanted)
 })
 
+// Either store may lose the other's change; neither may damage the file.
+test('two stores writing at once leave a file that parses', async (t) => {
+  const path = await tempPath(t)
+  const stores = [createStore(path), createStore(path)]
+  const many = Array.from({ length: 200 }, (_, i) => workout(`many${i}`))
+  for (let round = 0; round < 50; round++) {
+    await Promise.all(
+      [many, [workout('one')]].map((workouts, i) => stores[i].update(() => ({ workouts }))),
+    )
+    assert.doesNotThrow(() => JSON.parse(readFileSync(path, 'utf8')), `round ${round}`)
+  }
+  assert.deepEqual(await readdir(dirname(path)), ['workouts.json'])
+})
+
 test('a change made by someone else is kept by the next update', async (t) => {
   const path = await tempPath(t)
   const store = createStore(path)
@@ -68,6 +83,7 @@ const unreadable = {
   'workouts that are not a list': '{"version":1,"workouts":{}}',
   'a bare null': 'null',
   'an empty file': '',
+  'text saved as Latin-1': Buffer.from('{"version":1,"workouts":[{"note":"Développé"}]}', 'latin1'),
 }
 
 for (const [what, text] of Object.entries(unreadable)) {
