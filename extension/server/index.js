@@ -16,9 +16,11 @@ const muscles = (description) => z.array(z.string()).optional().describe(descrip
 // there, not silently dropped here. Ranges and values are the app's to check.
 const row = z.looseObject({
   name: z.string().describe('A listed exercise name or alias, or what the activity is.'),
-  sets: number('A whole number from 1 to 30. Leave out if the photo does not say.'),
+  sets: number(
+    'The number of sets or rounds, a whole number from 1 to 30: a single logged set is 1. Leave out only when the photo does not say how many.',
+  ),
   reps: number('A whole number from 1 to 1000.'),
-  weightKg: number('Kilograms, 0 to 1000.'),
+  weightKg: number('Kilograms, 0 to 1000. For a pair of dumbbells, the weight of one.'),
   as: text('The text as written in the photo.'),
   effort: text('light, moderate or hard. Only for an activity that is not listed, which needs it.'),
   primary: muscles('Main muscle ids. Only for an activity that is not listed, which needs it.'),
@@ -44,7 +46,7 @@ const workout = z.looseObject({
 const reply = ({ isError, text }) => ({ content: [{ type: 'text', text }], isError })
 
 serveStdio(() => {
-  const server = new McpServer({ name: 'anatomy-app', version: '1.0.0' })
+  const server = new McpServer({ name: 'anatomy-app', version: '1.0.1' })
   server.registerTool(
     'get_exercise_names',
     {

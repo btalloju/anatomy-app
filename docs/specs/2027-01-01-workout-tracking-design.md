@@ -71,6 +71,16 @@ A photo can be a screenshot from a workout app, a handwritten log or a whiteboar
 4. Report what was saved, including assumed sets.
 5. Never save the photo in the repo, which is public.
 
+The app adds up what it is sent, so the shape of the rows changes what is counted. The rules therefore also say:
+
+- One row for each exercise at the same reps and weight, with `sets` as the number of sets or rounds.
+- A single logged set is `"sets": 1`. `sets` is left out only when the number is unknown.
+- One row for an activity that is not listed, with its effort overall, not one row per round.
+- Converted pounds are rounded to 0.1 kg.
+- For a pair of dumbbells, `weightKg` is the weight of one.
+
+The full wording is in `extension/server/rules.js`.
+
 If the app is not running, Claude Code starts it or says so, and the extension says to start it with `npm run dev`. Neither edits the data file directly.
 
 The server cannot enforce step 3. Edit and delete in the app are the backstop.
@@ -119,7 +129,7 @@ Runs as part of `npm run dev`, with no new dependencies. The extension may need 
 
 - `performedAt` takes a time with an offset, or a date alone. A past date means 18:00 that day. Today's date, or no value, means now. Future times are rejected.
 - `as` keeps the text as written in the photo, so a misread is easy to spot.
-- The same exercise may appear in several rows, for example at different weights.
+- The same exercise may appear in several rows, for example at different weights. Assistants are asked for one row per exercise at the same reps and weight.
 
 **Validation.** A request saves completely or not at all, and errors say which row is wrong.
 
@@ -128,7 +138,7 @@ Runs as part of `npm run dev`, with no new dependencies. The extension may need 
 - Missing sets on a **listed exercise** become **3, marked "assumed"** in the reply and in the app. Custom activities and notes get none.
 - Reps and weight are stored but **do not change the colour**.
 
-**No double counting.** If a workout on the same day already has identical rows (same exercise or muscles, effort, sets, reps and weight; `as` is ignored), the API returns it and saves nothing. Send `"allowDuplicate": true` for a real second session.
+**No double counting.** If a workout on the same day already has identical rows (same exercise or muscles, effort, sets, reps and weight; `as` is ignored), the API returns it and saves nothing. Sets of a listed exercise at the same reps and weight are added up before comparing, so one row of 4 sets matches four rows of 1; unlisted activities and notes are compared row by row. Send `"allowDuplicate": true` for a real second session.
 
 **Safe without a key**
 
@@ -215,6 +225,7 @@ The model's muscles are **already red**, so red could not be seen on the normal 
 ### Finding and explaining muscles
 
 - A **Still recovering** list, longest wait first: name, band in words, "ready around Thursday evening". This is the **cue that does not depend on colour**, as are the hover label and panel.
+- Time left is shown in whole hours, rounded up, so it never reads as less than its band: three sets show as 39 h.
 - Selecting a muscle (list or body) opens its explanation: band, time left, and the sessions from the last four days with exercise, sets, main or assisting, and "assumed" tags. It also says that reps and weight are not counted.
 - **Buried muscles do not show their colour on the body until selected**, because grey muscles cover them. After 3 sets of Cable Crunch, Obliques (assisting, on the surface) turns red while Abs (main) stays hidden.
 - So the body view carries a note such as "1 recovering muscle is underneath", which opens the Still recovering list. There, buried muscles are tagged "under other muscles", and selecting one shows it through what covers it.

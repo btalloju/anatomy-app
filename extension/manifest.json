@@ -1,7 +1,7 @@
 {
   "manifest_version": "0.3",
   "name": "anatomy-app",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Log workouts to the anatomy app running on this computer",
   "author": { "name": "btalloju" },
   "server": {

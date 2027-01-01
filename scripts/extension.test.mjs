@@ -387,3 +387,23 @@ test('with the real API: a damaged file is reported and kept', async (t) => {
   assert.doesNotMatch(list.text, CLAIM)
   assert.equal(await saved(), 'not json')
 })
+
+// Claude Desktop only sees an update if the version rises, and it is repeated.
+test('the extension states version 1.0.1 everywhere', async () => {
+  const source = (name) => readFile(new URL(`../extension/${name}`, import.meta.url), 'utf8')
+  const json = async (name) => JSON.parse(await source(name))
+  const lock = await json('package-lock.json')
+  const [, served] = /new McpServer\(\{ name: 'anatomy-app', version: '([^']+)' \}\)/.exec(
+    await source('server/index.js'),
+  )
+  assert.deepEqual(
+    [
+      (await json('manifest.json')).version,
+      (await json('package.json')).version,
+      lock.version,
+      lock.packages[''].version,
+      served,
+    ],
+    Array(5).fill('1.0.1'),
+  )
+})

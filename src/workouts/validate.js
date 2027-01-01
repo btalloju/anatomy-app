@@ -204,12 +204,31 @@ function identity(row) {
   return JSON.stringify([...what, row?.sets, row?.reps, row?.weightKg])
 }
 
+/**
+ * Listed-exercise rows at the same reps and weight, as one row with their sets
+ * added up, which is how they count: four rows of 1 set are one row of 4.
+ * Custom and note rows are kept apart, as are rows with no usable sets.
+ */
+function addSets(rows) {
+  const totals = new Map()
+  const others = []
+  for (const row of rows) {
+    if (row?.exercise === undefined || !Number.isFinite(row.sets)) {
+      others.push(row)
+      continue
+    }
+    const key = JSON.stringify([row.exercise, row.reps, row.weightKg])
+    totals.set(key, { ...row, sets: row.sets + (totals.get(key)?.sets ?? 0) })
+  }
+  return [...others, ...totals.values()]
+}
+
 const localDay = (workout) => new Date(workout?.performedAt ?? NaN).toDateString()
 
 const contents = (workout) =>
-  JSON.stringify(Array.isArray(workout?.rows) ? workout.rows.map(identity).sort() : null)
+  JSON.stringify(Array.isArray(workout?.rows) ? addSets(workout.rows).map(identity).sort() : null)
 
-/** A saved workout of the same local day with the same rows, in any order, or null. */
+/** A saved workout of the same local day with the same work, in any order, or null. */
 export function findDuplicate(workouts, workout) {
   const day = localDay(workout)
   const rows = contents(workout)

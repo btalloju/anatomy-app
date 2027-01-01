@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { EXERCISES, MUSCLES } from '../src/data/index.js'
 import {
   changeableIds,
@@ -144,11 +145,26 @@ test('only an id that one entry has can be edited or deleted', () => {
   assert.deepEqual([...ids], ['once'])
 })
 
-test('the rules are the six numbered ones', () => {
-  assert.deepEqual(
-    RULES.split('\n').map((line) => line.slice(0, 3)),
-    ['1. ', '2. ', '3. ', '4. ', '5. ', '6. '],
-  )
+test('the rules are numbered in order, one to a line', () => {
+  const numbers = RULES.split('\n').map((line) => Number(/^(\d+)\. /.exec(line)?.[1]))
+  assert.deepEqual(numbers, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+})
+
+// The app adds up what it is sent, so the shape of the rows changes the count.
+test('the rules say how sets, rounds and weights become rows', () => {
+  assert.match(RULES, /Leave "sets" out if the photo does not say\./)
+  assert.match(RULES, /one row for each exercise at the same reps and weight/)
+  assert.match(RULES, /"sets" as the number of sets or rounds/)
+  assert.match(RULES, /A single logged set is "sets": 1/)
+  assert.match(RULES, /only when the number is unknown/)
+  assert.match(RULES, /activity that is not listed one row.*not one row per round/)
+  assert.match(RULES, /Round converted pounds to 0\.1 kg/)
+  assert.match(RULES, /pair of dumbbells, "weightKg" is the weight of one/)
+})
+
+test('the logging guide quotes the rules word for word', () => {
+  const guide = readFileSync(new URL('../docs/logging-workouts.md', import.meta.url), 'utf8')
+  assert.ok(guide.includes(`\n${RULES}\n\n`))
 })
 
 test('the copied instructions carry the rules, the names and a valid example', () => {

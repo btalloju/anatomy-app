@@ -159,7 +159,7 @@ Also assert:
   - `ALIASES: { [alias]: exerciseName }`: Bench → Bench Press; RDL → Romanian Deadlift; OHP → Overhead Press; Back Squat → Squat; Incline Bench, Incline Bench Press → Incline Press; Barbell Row → Bent-Over Row; Farmer Carry → Farmer's Carry; Tricep Pushdown → Triceps Pushdown
   - `matchExercise(name) → exercise | null`, `suggestExercises(name) → string[]` (at most 3, by shared words, plus the special case `Chin-Up` → `Pull-Up`)
   - `validateWorkout(payload, { now }) → { ok: true, workout: { performedAt, source, rows }, allowDuplicate, assumed: string[] } | { ok: false, errors: [{ row: number|null, message, suggestions? }] }`
-  - `findDuplicate(workouts, workout, excludeId?) → Workout | null`
+  - `findDuplicate(workouts, workout) → Workout | null`
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -195,7 +195,7 @@ performedAt undefined            → now
 findDuplicate([saved], sameRowsReordered) === saved
 findDuplicate([saved], differentWeight) === null
 findDuplicate([saved], sameRowsNextDay) === null
-findDuplicate([saved], saved, saved.id) === null
+findDuplicate([saved], saved) === saved
 ```
 
 - [ ] **Step 2: Run** `node --test scripts/validate.test.mjs`. Expected: FAIL.
@@ -204,7 +204,7 @@ findDuplicate([saved], saved, saved.id) === null
   - Allowed payload keys: `performedAt, exercises, allowDuplicate, source`; row keys: `name, sets, reps, weightKg, as, effort, primary, secondary, note`. Anything else is an error.
   - Limits: 1–100 rows; `sets` integer 1–30; `reps` integer 1–1000; `weightKg` 0–1000.
   - Date-only values are built from local parts, never `new Date('YYYY-MM-DD')`. `source` defaults to `assistant`. Future tolerance 5 minutes.
-  - Duplicate identity per row: exercise id, or for custom rows the muscles and effort, or the note text; then sets, reps, weightKg.
+  - Duplicate identity per row: exercise id, or for custom rows the muscles and effort, or the note text; then sets, reps, weightKg. Sets of listed-exercise rows with the same id, reps and weightKg are added up first.
 - [ ] **Step 4: Add a test freezing the 50 exercise ids** (copy the current list into the test), so a rename cannot orphan history.
 - [ ] **Step 5: Run** `npm run check`. Expected: PASS.
 - [ ] **Step 6: Commit** `Add exercise matching and workout validation`.

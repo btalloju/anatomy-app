@@ -356,6 +356,67 @@ test('broken saved workouts are passed over', () => {
   assert.equal(findDuplicate([...broken, saved], saved), saved)
 })
 
+// One row of 4 sets and four rows of 1 are the same work, and count the same.
+test('sets of a listed exercise are added up before comparing', () => {
+  const squat = { name: 'Squat', reps: 8, weightKg: 80 }
+  const four = Array.from({ length: 4 }, () => ({ ...squat, sets: 1 }))
+  const whole = workout([{ ...squat, sets: 4 }])
+  const split = workout(four)
+  assert.equal(findDuplicate([whole], split), whole)
+  assert.equal(findDuplicate([split], whole), split)
+  const uneven = workout([{ ...squat, sets: 3 }, { ...squat, sets: 1 }])
+  assert.equal(findDuplicate([whole], uneven), whole)
+})
+
+test('added-up sets keep different exercises, reps and weights apart', () => {
+  const squat = { name: 'Squat', reps: 8, weightKg: 80 }
+  const whole = workout([{ ...squat, sets: 4 }])
+  const two = { ...squat, sets: 2 }
+  for (const other of [
+    { ...two, reps: 5 },
+    { ...two, weightKg: 85 },
+    { name: 'Squat', sets: 2, reps: 8 },
+    { name: 'Squat', sets: 2, weightKg: 80 },
+    { ...two, name: 'Deadlift' },
+  ]) {
+    assert.equal(findDuplicate([whole], workout([two, other])), null, JSON.stringify(other))
+  }
+  assert.equal(findDuplicate([whole], workout([two])), null)
+  assert.equal(findDuplicate([whole], workout([two, two, two])), null)
+})
+
+test('assumed sets add up as the 3 they are saved as', () => {
+  const bare = { name: 'Squat' }
+  const one = { name: 'Squat', sets: 1 }
+  const assumed = workout([bare])
+  assert.equal(findDuplicate([assumed], workout([{ ...bare, sets: 3 }])), assumed)
+  assert.equal(findDuplicate([assumed], workout([one, one, one])), assumed)
+  const twice = workout([bare, bare])
+  assert.equal(findDuplicate([twice], workout([{ ...bare, sets: 6 }])), twice)
+  assert.equal(findDuplicate([assumed], twice), null)
+  const mixed = workout([bare, one])
+  assert.equal(findDuplicate([mixed], workout([{ ...bare, sets: 4 }])), mixed)
+})
+
+test('custom and note rows are not added up', () => {
+  const climbing = { name: 'Climbing', effort: 'hard', primary: ['lats'], sets: 1 }
+  const note = { name: 'Stretching', note: true }
+  for (const [once, twice] of [
+    [[climbing], [climbing, climbing]],
+    [[{ ...climbing, sets: 2 }], [climbing, climbing]],
+    [[note], [note, note]],
+  ]) {
+    assert.equal(findDuplicate([workout(once)], workout(twice)), null, JSON.stringify(twice))
+  }
+})
+
+test('a hand-edited row with unusable sets is not added up', () => {
+  const row = (sets) => ({ exercise: 'squat', sets })
+  const day = (...rows) => ({ performedAt: saved.performedAt, rows })
+  assert.equal(findDuplicate([day(row('4'), row('4'))], day(row('44'))), null)
+  assert.equal(findDuplicate([day(row('2'), row('2'))], day(row(4))), null)
+})
+
 // Ids already used in saved history. Renaming an exercise must keep its old id.
 const FROZEN_IDS = [
   'bench-press', 'incline-press', 'push-up', 'chest-fly', 'dip', 'push-up-plus',

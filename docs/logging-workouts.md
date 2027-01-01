@@ -12,6 +12,11 @@ Word for word, as in `extension/server/rules.js`. "Me" is the person logging the
 4. Weights are in kilograms. Convert pounds, and keep the original text in "as".
 5. Leave "sets" out if the photo does not say.
 6. If the day or year is unclear, ask.
+7. Give one row for each exercise at the same reps and weight, with "sets" as the number of sets or rounds: 4 rounds of 8 squats is one row with "sets": 4, not 4 rows.
+8. A single logged set is "sets": 1. Leave "sets" out, as in rule 5, only when the number is unknown.
+9. Give an activity that is not listed one row, with its effort overall, not one row per round.
+10. Round converted pounds to 0.1 kg.
+11. For a pair of dumbbells, "weightKg" is the weight of one.
 
 Also:
 
@@ -91,8 +96,8 @@ Change or delete a workout only when the user asks. **History** in the app does 
 | Field | Value |
 | --- | --- |
 | `name` | Required. A listed name or alias, or what the activity is. |
-| `sets`, `reps` | Whole numbers, 1 to 30 and 1 to 1000. A listed exercise with no `sets` is saved as 3, marked assumed. |
-| `weightKg` | 0 to 1000. |
+| `sets`, `reps` | Whole numbers, 1 to 30 and 1 to 1000. `sets` is the number of sets or rounds. A listed exercise with no `sets` is saved as 3, marked assumed. |
+| `weightKg` | 0 to 1000. For a pair of dumbbells, the weight of one. |
 | `as` | The text as written in the photo. |
 | `effort` | `light`, `moderate` or `hard`. Only for an activity that is not listed, which needs it. |
 | `primary`, `secondary` | Muscle ids. Only for an activity that is not listed, which needs `primary`. |
@@ -102,7 +107,7 @@ Any other field is rejected, so a misspelled one is never dropped.
 
 A name matches an exercise or alias ignoring case, spaces, hyphens, apostrophes, plurals and a trailing equipment tag such as `(Barbell)`. Nothing else is matched: "Front Squat" is not a Squat.
 
-A workout is a duplicate if one saved for the same day has the same rows, in any order: same exercise or muscles, effort, sets, reps and weight.
+A workout is a duplicate if one saved for the same day has the same rows, in any order: same exercise or muscles, effort, sets, reps and weight. Sets of a listed exercise at the same reps and weight are added up first, so one row of 4 sets matches four rows of 1. Rows of unlisted activities and notes are compared one by one.
 
 ### Errors
 
