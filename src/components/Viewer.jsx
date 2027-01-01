@@ -82,9 +82,11 @@ export default function Viewer({
   onPick,
   onClear,
   onFacing,
-  // The recovery view: `{ [muscleId]: band }` and the selected muscle.
+  // The recovery view: `{ [muscleId]: band }`, the selected muscle, and a
+  // number that changes each time it is picked.
   bands,
   selected,
+  asked,
   onNeedAllLayers,
 }) {
   const [anatomy, setAnatomy] = useState(null)
@@ -98,14 +100,15 @@ export default function Viewer({
   }, [primary, added, hidden, layer, view, selected])
 
   // Selecting a muscle the current layer does not draw asks for the Muscles layer.
-  // `layer` is read but not watched: one the user picks afterwards stays picked.
+  // `layer` is read but not watched: one the user picks afterwards stays picked,
+  // until the muscle is picked again.
   useEffect(() => {
     if (!anatomy || !bands || !selected) return
     const drawn = anatomy.parts.some(
       (p) => p.id === selected && recoveryLook(p, { bands, selected, layer }).visible,
     )
     if (!drawn) onNeedAllLayers?.()
-  }, [anatomy, selected])
+  }, [anatomy, selected, asked])
 
   const onHover = useCallback((hit, event) => {
     setHovered((prev) => (prev?.mesh === hit?.mesh ? prev : hit))

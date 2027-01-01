@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Viewer from './components/Viewer'
 import Sidebar from './components/Sidebar'
 import DetailPanel from './components/DetailPanel'
+import ModeSwitch from './components/ModeSwitch'
+import Segmented from './components/Segmented'
 import { muscleById, exerciseById, itemById } from './data'
 import * as selections from './data/selection'
 
@@ -29,25 +31,6 @@ function viewFor(selection) {
   if (selection?.type === 'muscle') name = itemById[selection.focus].view
   if (selection?.type === 'exercise') name = muscleById[exerciseById[selection.focus].primary[0]].view
   return { name, ids: idsOf(selection) }
-}
-
-function Segmented({ options, value, onChange, label }) {
-  return (
-    <div role="group" aria-label={label} className="flex rounded-lg bg-zinc-900/90 p-1 ring-1 ring-white/10">
-      {options.map(([id, text]) => (
-        <button
-          key={id}
-          onClick={() => onChange(id)}
-          aria-pressed={value === id}
-          className={`rounded-md px-3 py-1.5 text-xs capitalize ${
-            value === id ? 'bg-white/10 text-white' : 'text-zinc-400 hover:text-zinc-200'
-          }`}
-        >
-          {text}
-        </button>
-      ))}
-    </div>
-  )
 }
 
 export default function App() {
@@ -225,9 +208,13 @@ export default function App() {
             onFacing={setFacing}
           />
 
-          <h1 className="pointer-events-none absolute left-4 top-3 text-sm font-semibold text-zinc-300">
+          {/* Too narrow for both, the title makes way for the mode switch. */}
+          <h1 className="pointer-events-none absolute left-4 top-3 text-sm font-semibold text-zinc-300 @max-[350px]:sr-only">
             Muscle Anatomy Explorer
           </h1>
+          <div className="absolute right-3 top-2">
+            <ModeSwitch mode="explore" />
+          </div>
 
           {offer && (
             <div
