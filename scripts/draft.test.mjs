@@ -1,0 +1,144 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { EXERCISES, MUSCLES } from '../src/data/index.js'
+import { parsePaste, toPayload } from '../src/workouts/draft.js'
+import { copyInstructions } from '../src/workouts/instructions.js'
+import { ALIASES } from '../src/workouts/names.js'
+import { validateWorkout } from '../src/workouts/validate.js'
+import { RULES } from '../extension/server/rules.js'
+
+// Fixed, so the example dates are in the past whenever the tests run.
+const now = new Date(2027, 0, 10, 12)
+
+const EXAMPLE = {
+  performedAt: '2027-01-01T18:30:00+00:00',
+  exercises: [
+    { name: 'Squat', sets: 4, reps: 8, weightKg: 80 },
+    { name: 'Romanian Deadlift', sets: 3, as: 'RDLs x3' },
+    { name: 'Climbing', effort: 'moderate', primary: ['lats', 'forearm-flexors'], secondary: ['biceps'] },
+    { name: 'Stretching', note: true },
+  ],
+}
+const JSON_TEXT = JSON.stringify(EXAMPLE, null, 2)
+const PASTED = { ...EXAMPLE, source: 'paste' }
+
+test('pasted JSON is read on its own, fenced, or among sentences', () => {
+  for (const text of [
+    JSON_TEXT,
+    `  ${JSON.stringify(EXAMPLE)}\n`,
+    `\`\`\`json\n${JSON_TEXT}\n\`\`\``,
+    `Here is your workout:\n${JSON_TEXT}\nPaste it into the app.`,
+    `Here {as promised} is "it":\n\`\`\`\n${JSON_TEXT}\n\`\`\`\nSay if {anything} is off.`,
+    `An opening brace { on its own, then ${JSON_TEXT}`,
+  ]) {
+    assert.deepEqual(parsePaste(text), { ok: true, draft: PASTED }, text)
+  }
+})
+
+test('braces and quotes inside the text of a workout do not cut it short', () => {
+  const odd = { exercises: [{ name: 'Squat', as: 'squat } {x4 "heavy" \\' }] }
+  const read = parsePaste(`Done: ${JSON.stringify(odd)}`)
+  assert.deepEqual(read.draft.exercises, odd.exercises)
+})
+
+test('text with no workout in it is refused with a message', () => {
+  for (const text of [
+    'hello',
+    '',
+    '{"a": 1}',
+    '[{"name": "Squat"}]',
+    '{"exercises": "squat"}',
+    '{"exercises": [{"name": "Squat"},]}',
+    JSON_TEXT.slice(0, -1),
+    'null',
+  ]) {
+    const read = parsePaste(text)
+    assert.equal(read.ok, false, text)
+    assert.match(read.message, /No workout found/)
+  }
+})
+
+test('two workouts in one paste are refused, not half read', () => {
+  const read = parsePaste(`${JSON_TEXT}\nand the day before:\n${JSON_TEXT}`)
+  assert.equal(read.ok, false)
+  assert.match(read.message, /one at a time/)
+})
+
+test('a paste keeps what is wrong with it, so the review can say so', () => {
+  const read = parsePaste('{"exercises": [{"name": "Squat", "weight": 80, "sets": "100x5"}], "notes": "x"}')
+  const result = validateWorkout(read.draft, { now })
+  assert.deepEqual(
+    result.errors.map((e) => e.row),
+    [null, 0, 0],
+  )
+  assert.match(result.errors[1].message, /"weight"/)
+})
+
+test('a paste is marked as pasted, and cannot allow its own duplicate', () => {
+  const read = parsePaste('{"source": "form", "allowDuplicate": true, "exercises": [{"name": "Squat"}]}')
+  assert.deepEqual(read.draft, { source: 'paste', exercises: [{ name: 'Squat' }] })
+})
+
+const saved = (payload) => ({ id: 'w1', ...validateWorkout(payload, { now }).workout })
+
+test('a saved workout turns back into a payload that saves the same', () => {
+  const workout = saved({
+    ...EXAMPLE,
+    source: 'assistant',
+    exercises: [...EXAMPLE.exercises, { name: 'RDL', as: 'rdl' }],
+  })
+  const payload = toPayload(workout)
+  const again = validateWorkout(payload, { now })
+  assert.deepEqual(again.workout.rows, workout.rows)
+  assert.equal(again.workout.performedAt, workout.performedAt)
+  assert.equal(again.workout.source, 'assistant')
+  // Assumed sets are left out, so that they stay assumed.
+  assert.equal('sets' in payload.exercises.at(-1), false)
+  assert.equal(payload.exercises[1].sets, 3)
+  assert.equal(again.workout.rows.at(-1).assumed, true)
+})
+
+test('editing keeps where a workout came from', () => {
+  for (const source of ['assistant', 'paste', 'form']) {
+    assert.equal(toPayload(saved({ source, exercises: [{ name: 'Squat' }] })).source, source)
+  }
+})
+
+test('hand-edited entries give a payload that says what is wrong', () => {
+  const payload = toPayload({
+    id: 'w1',
+    source: 'by hand',
+    rows: [null, { exercise: 'front-squat', sets: 2 }, { exercise: 'constructor' }],
+  })
+  // A workout with no date must not be saved as if it were done now.
+  assert.equal(payload.performedAt, '')
+  assert.equal(payload.source, 'form')
+  assert.equal(payload.exercises[1].name, 'front-squat')
+  assert.equal(payload.exercises[2].name, 'constructor')
+  const result = validateWorkout(payload, { now })
+  assert.deepEqual(
+    result.errors.map((e) => e.row),
+    [null, 0, 1, 2],
+  )
+  assert.deepEqual(toPayload({ id: 'w2', rows: null }).exercises, [])
+})
+
+test('the rules are the six numbered ones', () => {
+  assert.deepEqual(
+    RULES.split('\n').map((line) => line.slice(0, 3)),
+    ['1. ', '2. ', '3. ', '4. ', '5. ', '6. '],
+  )
+})
+
+test('the copied instructions carry the rules, the names and a valid example', () => {
+  const text = copyInstructions()
+  assert.ok(text.includes(RULES))
+  for (const { name } of EXERCISES) assert.ok(text.includes(name), name)
+  for (const alias of Object.keys(ALIASES)) assert.ok(text.includes(alias), alias)
+  for (const { id } of MUSCLES) assert.ok(text.includes(id), id)
+  assert.doesNotMatch(text, /\bsore/i)
+
+  const read = parsePaste(text)
+  assert.equal(read.ok, true)
+  assert.deepEqual(validateWorkout(read.draft, { now }).errors, undefined)
+})

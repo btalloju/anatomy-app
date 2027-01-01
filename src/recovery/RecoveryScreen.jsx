@@ -3,10 +3,16 @@ import Viewer from '../components/Viewer'
 import ModeSwitch from '../components/ModeSwitch'
 import Segmented from '../components/Segmented'
 import Panel from './Panel'
+import ReviewForm from './ReviewForm'
+import PasteJson from './PasteJson'
+import History from './History'
+import { button, field, heading } from './ui'
 import { useWorkouts } from './useWorkouts'
 import { muscleById } from '../data'
 import { contributions, recovery } from '../workouts/recovery'
 import { recoveringList, uncolouredPhrase, underneathNote } from '../workouts/describe'
+import { toPayload } from '../workouts/draft'
+import { copyInstructions } from '../workouts/instructions'
 
 // One array, so that the viewer does not see a change on every render.
 const NONE = []
@@ -16,9 +22,16 @@ const LAYERS = [
   ['deep', 'Deep'],
   ['skeleton', 'Skeleton'],
 ]
+const HISTORY = { type: 'history', key: 'history' }
+const NEW_WORKOUT = { source: 'form', exercises: [{ name: '' }] }
 
 export default function RecoveryScreen() {
-  const { workouts, loaded, now, error } = useWorkouts()
+  const { workouts, loaded, now, error, readOnly, add, replace, remove } = useWorkouts()
+  // The form or list over the panel, if any. It keeps its own copy of what it
+  // shows, so a poll cannot reset it.
+  const [sheet, setSheet] = useState(null)
+  const opened = useRef(0)
+  const [copied, setCopied] = useState(false)
   // Never in the address: that would put what was trained into links and history.
   const [selected, setSelected] = useState(null)
   // Counts picks, so that picking the selected muscle again can bring it into view.
@@ -50,6 +63,8 @@ export default function RecoveryScreen() {
     setSelected(id)
     setAsked((n) => n + 1)
     setView({ name: muscleById[id].view, ids: [id] })
+    // The explanation is under the history. An open form is left alone.
+    setSheet((open) => (open?.type === 'history' ? null : open))
   }, [])
 
   const clear = useCallback(() => {
@@ -64,18 +79,122 @@ export default function RecoveryScreen() {
     listRef.current.focus({ preventScroll: true })
   }
 
+  const covered = sheet !== null
+
   // The explanation is at the top of the panel.
   useEffect(() => {
-    if (selected) scrollRef.current.scrollTop = 0
-  }, [selected, asked])
+    if (selected && !covered) scrollRef.current.scrollTop = 0
+  }, [selected, asked, covered])
 
+  const openSheet = (next) => setSheet({ key: ++opened.current, ...next })
+  // Editing starts from the history, and goes back to it.
+  const closeSheet = useCallback(
+    () => setSheet((open) => (open?.type === 'edit' ? HISTORY : null)),
+    [],
+  )
+
+  // Escape closes what is on top first.
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') clear()
+      if (e.key !== 'Escape' || e.isComposing) return
+      if (covered) closeSheet()
+      else clear()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [clear])
+  }, [covered, closeSheet, clear])
+
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), 2000)
+    return () => clearTimeout(timer)
+  }, [copied])
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(copyInstructions())
+      setCopied(true)
+    } catch {
+      // Some browsers refuse. Then the text is shown, to be copied by hand.
+      openSheet({ type: 'instructions' })
+    }
+  }
+
+  const actions = (
+    <div className="flex shrink-0 flex-wrap gap-1.5 border-b border-white/10 p-2">
+      {!readOnly && (
+        <>
+          <button type="button" onClick={() => openSheet({ type: 'add' })} className={button}>
+            Add workout
+          </button>
+          <button type="button" onClick={() => openSheet({ type: 'paste' })} className={button}>
+            Paste JSON
+          </button>
+          <button type="button" onClick={copy} aria-live="polite" className={button}>
+            {copied ? 'Copied' : 'Copy instructions'}
+          </button>
+        </>
+      )}
+      <button type="button" onClick={() => setSheet(HISTORY)} className={button}>
+        History
+      </button>
+    </div>
+  )
+
+  const form = (title, draft, save) => (
+    <ReviewForm
+      key={sheet.key}
+      title={title}
+      draft={draft}
+      onSave={save}
+      onDone={closeSheet}
+      onCancel={closeSheet}
+    />
+  )
+
+  const sheets = {
+    add: () => form('Add workout', NEW_WORKOUT, add),
+    review: () => form('Check before saving', sheet.draft, add),
+    edit: () => form('Edit workout', sheet.draft, (payload) => replace(sheet.id, payload)),
+    paste: () => (
+      <PasteJson
+        key={sheet.key}
+        onDraft={(draft) => openSheet({ type: 'review', draft })}
+        onCancel={closeSheet}
+      />
+    ),
+    history: () => (
+      <History
+        key={sheet.key}
+        workouts={workouts}
+        loaded={loaded}
+        readOnly={readOnly}
+        onEdit={(workout) => openSheet({ type: 'edit', id: workout.id, draft: toPayload(workout) })}
+        onDelete={remove}
+        onClose={closeSheet}
+      />
+    ),
+    instructions: () => (
+      <section key={sheet.key} aria-label="Instructions" className="p-3">
+        <h2 className={heading}>Copy instructions</h2>
+        <p className="mb-2 text-xs text-zinc-400">
+          Copying was refused. Select the text below and copy it.
+        </p>
+        <textarea
+          aria-label="Instructions for an assistant"
+          readOnly
+          value={copyInstructions()}
+          onFocus={(e) => e.target.select()}
+          rows={6}
+          autoFocus
+          className={`${field} font-mono text-xs!`}
+        />
+        <button type="button" onClick={closeSheet} className={`${button} mt-2`}>
+          Close
+        </button>
+      </section>
+    ),
+  }
 
   return (
     // The browser's own focus ring is blue, and colour here means a band.
@@ -107,7 +226,7 @@ export default function RecoveryScreen() {
             <ModeSwitch mode="recovery" />
           </div>
 
-          {note && (
+          {note && !covered && (
             <button
               onClick={showList}
               // Beside the head, where it covers none of the body on a phone.
@@ -151,6 +270,9 @@ export default function RecoveryScreen() {
             hasHistory={workouts.length > 0}
             onSelect={select}
             onClose={clear}
+            actions={actions}
+            sheet={sheet && sheets[sheet.type]()}
+            onAdd={readOnly ? undefined : () => openSheet({ type: 'add' })}
             scrollRef={scrollRef}
             listRef={listRef}
           />

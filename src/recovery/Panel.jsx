@@ -1,10 +1,7 @@
 import { muscleById } from '../data'
 import { BANDS } from '../workouts/bands'
 import { readyPhrase } from '../workouts/describe'
-
-// Neutral accents only: in this view a colour means a band.
-const tag = 'rounded border border-white/15 px-1.5 py-px text-[11px] font-normal text-zinc-400'
-const heading = 'mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500'
+import { heading, strongButton, tag, when } from './ui'
 
 function Swatch({ band }) {
   return (
@@ -17,15 +14,6 @@ function Swatch({ band }) {
 }
 
 const timeLeft = (hours) => (hours < 1 ? 'under 1 h left' : `${Math.round(hours)} h left`)
-
-const when = (performedAt) =>
-  new Date(Date.parse(performedAt)).toLocaleString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
 
 // A custom row's name and sets come from the file unchecked.
 function done({ sets, effort, role }) {
@@ -126,6 +114,9 @@ export default function Panel({
   hasHistory,
   onSelect,
   onClose,
+  actions,
+  sheet,
+  onAdd,
   scrollRef,
   listRef,
 }) {
@@ -137,59 +128,74 @@ export default function Panel({
         </p>
       )}
 
-      <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-y-auto">
-        {selected && (
-          <Explanation
-            muscle={muscleById[selected]}
-            state={state}
-            rows={rows}
-            uncoloured={uncoloured}
-            now={now}
-            onClose={onClose}
-          />
-        )}
-
-        <section
-          ref={listRef}
-          tabIndex={-1}
-          aria-label="Still recovering"
-          className="p-2 outline-none focus:ring-1 focus:ring-inset focus:ring-white/30"
-        >
-          <h2 className={`${heading} px-2 pt-2`}>Still recovering</h2>
-          {loaded && !list.length && (
-            <p className="px-2 py-1 text-sm text-zinc-400">
-              {hasHistory
-                ? 'Nothing is still recovering'
-                : 'Log a workout to see which muscles are still recovering.'}
-            </p>
+      {/* A form or the history covers the panel. The legend stays in sight. */}
+      {sheet && (
+        <div key={sheet.key} className="min-h-0 flex-1 overflow-y-auto">
+          {sheet}
+        </div>
+      )}
+      {/* Only hidden meanwhile, so that it keeps its place. */}
+      <div className={sheet ? 'hidden' : 'contents'}>
+        {actions}
+        <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-y-auto">
+          {selected && (
+            <Explanation
+              muscle={muscleById[selected]}
+              state={state}
+              rows={rows}
+              uncoloured={uncoloured}
+              now={now}
+              onClose={onClose}
+            />
           )}
-          <ul>
-            {list.map((muscle) => (
-              <li key={muscle.id}>
-                <button
-                  onClick={() => onSelect(muscle.id)}
-                  aria-pressed={selected === muscle.id}
-                  className={`flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left ${
-                    selected === muscle.id ? 'bg-white/10' : 'hover:bg-white/5'
-                  }`}
-                >
-                  <span className="pt-1.5">
-                    <Swatch band={muscle.band} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-x-2 text-sm text-zinc-100">
-                      {muscle.name}
-                      {muscle.buried && <span className={tag}>under other muscles</span>}
+
+          <section
+            ref={listRef}
+            tabIndex={-1}
+            aria-label="Still recovering"
+            className="p-2 outline-none focus:ring-1 focus:ring-inset focus:ring-white/30"
+          >
+            <h2 className={`${heading} px-2 pt-2`}>Still recovering</h2>
+            {loaded && !list.length && (
+              <p className="px-2 py-1 text-sm text-zinc-400">
+                {hasHistory
+                  ? 'Nothing is still recovering'
+                  : 'Log a workout to see which muscles are still recovering.'}
+              </p>
+            )}
+            {loaded && !hasHistory && onAdd && (
+              <button type="button" onClick={onAdd} className={`${strongButton} mx-2 mt-1`}>
+                Add workout
+              </button>
+            )}
+            <ul>
+              {list.map((muscle) => (
+                <li key={muscle.id}>
+                  <button
+                    onClick={() => onSelect(muscle.id)}
+                    aria-pressed={selected === muscle.id}
+                    className={`flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left ${
+                      selected === muscle.id ? 'bg-white/10' : 'hover:bg-white/5'
+                    }`}
+                  >
+                    <span className="pt-1.5">
+                      <Swatch band={muscle.band} />
                     </span>
-                    <span className="block text-xs text-zinc-400">
-                      {BANDS[muscle.band].label} · {readyPhrase(muscle.readyAt, now)}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-x-2 text-sm text-zinc-100">
+                        {muscle.name}
+                        {muscle.buried && <span className={tag}>under other muscles</span>}
+                      </span>
+                      <span className="block text-xs text-zinc-400">
+                        {BANDS[muscle.band].label} · {readyPhrase(muscle.readyAt, now)}
+                      </span>
                     </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
       </div>
 
       <Legend />
