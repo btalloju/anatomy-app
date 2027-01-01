@@ -52,14 +52,42 @@ Switch between all the muscles, only the deep ones, and the bare skeleton.
   <img src="docs/images/phone-browse.webp" width="42%" alt="Phone view with the muscle list open in a drawer">
 </div>
 
+## Recovery and logging
+
+Switch from **Explore** to **Recovery** to see which muscles are still recovering from your workouts. Muscles are grey until you log something, then shaded by the estimated time left: rose (up to 24 h), red (up to 48 h) or dark crimson (over 48 h). The **Still recovering** list says the same in words, and selecting a muscle shows which sessions caused its colour.
+
+Each set counts fully for an exercise's main muscles and half for its assisting ones, and that load halves every 24 hours. Reps and weight are saved but do not change the colour. These are estimates chosen for this app, not measurements of your body, and grey does not mean safe: only that nothing logged is still counting.
+
+Logging works only in the app you [run yourself](#run-it). The [live demo](https://anatomy-app-ten.vercel.app/#recovery) shows made-up sample workouts and cannot be changed.
+
+| To log a workout | Do this |
+| --- | --- |
+| By hand | Press **Add workout** |
+| With Claude Code, on the same computer | Open it in this folder, give it a photo of the workout and check what it read before you OK it. It follows [docs/logging-workouts.md](docs/logging-workouts.md) |
+| With an assistant that cannot reach the app | Press **Copy instructions**, give it that text and the photo, and put its reply into **Paste JSON** |
+
+**History** lists every workout, to edit or delete.
+
+## Your workout data
+
+Workouts are saved in one file on your computer, `~/.anatomy-app/workouts.json`, outside this folder. Copy it to back it up, or delete it to erase everything. If the app cannot read it, it says so and leaves it unchanged.
+
+To use another file, for trying things out, set `ANATOMY_DATA_FILE`:
+
+```sh
+ANATOMY_DATA_FILE=/tmp/workouts.json npm run dev
+```
+
+The app runs at `http://127.0.0.1:5173`, and only this computer can reach it. It does not start if that port is taken, so that an assistant never sends a workout to the wrong server.
+
 ## Shortcuts and links
 
 | Key | Does |
 | --- | --- |
 | <kbd>/</kbd> | Search |
-| <kbd>Esc</kbd> | Close the search or menu, then clear the selection |
+| <kbd>Esc</kbd> | Close the search, menu or form, then clear the selection |
 
-The selection is part of the address, so you can bookmark or share it: as in [`#muscle/lats`](https://anatomy-app-ten.vercel.app/#muscle/lats) or [`#exercise/squat`](https://anatomy-app-ten.vercel.app/#exercise/squat). Back and Forward work too.
+The selection is part of the address, so you can bookmark or share it: as in [`#muscle/lats`](https://anatomy-app-ten.vercel.app/#muscle/lats) or [`#exercise/squat`](https://anatomy-app-ten.vercel.app/#exercise/squat). Back and Forward work too. The Recovery view is at [`#recovery`](https://anatomy-app-ten.vercel.app/#recovery), and neither your workouts nor the muscle you select there goes into the address.
 
 ## Run it
 
@@ -74,7 +102,7 @@ npm run dev
 
 | Command | Does |
 | --- | --- |
-| `npm run dev` | Start the development server |
+| `npm run dev` | Start the app and its local API |
 | `npm run check` | Check the muscle and bone data against the model, and run the tests |
 | `npm run build` | Build the static site into `dist/` |
 
@@ -84,7 +112,7 @@ The [live demo](https://anatomy-app-ten.vercel.app) is hosted on Vercel, which i
 
 1. Make the change on a branch.
 2. Run `npm run check` and `npm run build`. Both must pass.
-3. For anything you can see, try it in `npm run dev`.
+3. For anything you can see, try it in `npm run dev`, with [another data file](#your-workout-data) if you log anything.
 4. Merge into `main` and push:
 
    ```sh
@@ -101,7 +129,7 @@ If a release breaks the demo, `git revert` the commit and push.
 
 ## How it's put together
 
-Built with [React](https://react.dev/), [three.js](https://threejs.org/), [React Three Fiber](https://r3f.docs.pmnd.rs/), [Tailwind CSS](https://tailwindcss.com/) and [Vite](https://vite.dev/). There is no backend.
+Built with [React](https://react.dev/), [three.js](https://threejs.org/), [React Three Fiber](https://r3f.docs.pmnd.rs/), [Tailwind CSS](https://tailwindcss.com/) and [Vite](https://vite.dev/). The built site is static, with no backend. Under `npm run dev`, a small [local API](docs/logging-workouts.md#api) saves your workouts.
 
 | Path | What's there |
 | --- | --- |
@@ -111,6 +139,9 @@ Built with [React](https://react.dev/), [three.js](https://threejs.org/), [React
 | `src/data/attachments.js` | Which bones the shoulder muscles attach to, with sources |
 | `src/data/selection.js` | What is selected, and how it is written in the address |
 | `src/components/` | The 3D viewer, the list and the detail panel |
+| `src/recovery/` | The Recovery view, its forms and the history |
+| `src/workouts/` | The recovery model, name matching, validation and the demo's sample workouts |
+| `server/` | The local API and the workout file |
 | `public/models/` | The 3D model, the added foot muscles and their credits |
 
 ## Licence and credits

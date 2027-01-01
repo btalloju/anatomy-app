@@ -1,0 +1,122 @@
+# Logging a workout
+
+For an assistant that can send requests from the computer the app runs on, such as Claude Code. An assistant that cannot reach the app uses **Copy instructions** and **Paste JSON** in the app instead.
+
+## Rules
+
+Word for word, as in `extension/server/rules.js`. "Me" is the person logging the workout.
+
+1. Use only exercise names and muscle ids from the app's list.
+2. Before saving, show me every row, with the date and anything you could not read clearly, and wait for my OK.
+3. Never guess an exercise. If a name is not listed, ask me: then use the listed one I choose, or give primary and secondary muscles and an effort (light, moderate or hard), or keep it as a note.
+4. Weights are in kilograms. Convert pounds, and keep the original text in "as".
+5. Leave "sets" out if the photo does not say.
+6. If the day or year is unclear, ask.
+
+Also:
+
+- If the app is not running, start it (`npm run dev` in this folder) or say so.
+- Never edit the data file. Every change goes through the API.
+- Never save the photo in this repo: it is public.
+
+## Steps
+
+1. Check that the app is the thing answering. The reply must be `{"app":"anatomy-app"}`.
+
+   ```sh
+   curl -s http://127.0.0.1:5173/api/ping
+   ```
+
+2. Get the exercise names, their aliases and the muscle ids.
+
+   ```sh
+   curl -s http://127.0.0.1:5173/api/catalogue
+   ```
+
+3. Read the photo, show every row, and wait for an OK.
+4. Send the workout, with its real date.
+
+   ```sh
+   curl -s -i http://127.0.0.1:5173/api/workouts \
+     -H 'Content-Type: application/json' --data-binary @- <<'EOF'
+   {
+     "performedAt": "2026-12-30T18:30:00+00:00",
+     "exercises": [
+       { "name": "Squat", "sets": 4, "reps": 8, "weightKg": 80 },
+       { "name": "Romanian Deadlift", "sets": 3, "as": "RDLs x3" },
+       { "name": "Climbing", "effort": "moderate",
+         "primary": ["lats", "forearm-flexors"], "secondary": ["biceps"] },
+       { "name": "Stretching", "note": true }
+     ]
+   }
+   EOF
+   ```
+
+5. Say what was saved, including any sets that were assumed. The reply names those exercises in `assumed`. If it has `"duplicate": true`, say that nothing new was saved. Send it again with `"allowDuplicate": true` only if the user says it was a second session.
+
+## API
+
+It runs only under `npm run dev`, at `http://127.0.0.1:5173`.
+
+| Call | Does | Success |
+| --- | --- | --- |
+| `GET /api/ping` | Says which app is answering | 200 `{ "app": "anatomy-app" }` |
+| `GET /api/catalogue` | Lists exercises (`name`, `aliases`, `primary`, `secondary`) and muscles (`id`, `name`) | 200 `{ "exercises", "muscles" }` |
+| `GET /api/workouts` | Lists saved workouts | 200 `{ "workouts" }` |
+| `POST /api/workouts` | Adds one workout | 201 `{ "workout", "duplicate": false, "assumed" }`, or 200 with `"duplicate": true` and the one already saved |
+| `PUT /api/workouts/:id` | Replaces one workout | 200 `{ "workout", "assumed" }` |
+| `DELETE /api/workouts/:id` | Deletes one workout | 204, no body |
+
+`POST`, `PUT` and `DELETE` all need `Content-Type: application/json`, including a `DELETE` with no body:
+
+```sh
+curl -s -i -X DELETE -H 'Content-Type: application/json' http://127.0.0.1:5173/api/workouts/<id>
+```
+
+Change or delete a workout only when the user asks. **History** in the app does both.
+
+`PUT` takes the same body as `POST`, not the stored form that `GET` returns (`rows`, with exercise ids). Send the whole workout: whatever is left out is lost, no `performedAt` moves it to now, and no `source` marks it as from an assistant.
+
+### Workout fields
+
+| Field | Value |
+| --- | --- |
+| `exercises` | A list of 1 to 100 rows. Required. |
+| `performedAt` | A date (`2026-12-30`) or a time with an offset (`2026-12-30T18:30:00+01:00`), not in the future. A past date means 18:00 that day. Today's date, or nothing, means now. |
+| `allowDuplicate` | `true` saves a workout that matches one already saved. |
+| `source` | `assistant` (the default), `paste` or `form`. |
+
+### Row fields
+
+| Field | Value |
+| --- | --- |
+| `name` | Required. A listed name or alias, or what the activity is. |
+| `sets`, `reps` | Whole numbers, 1 to 30 and 1 to 1000. A listed exercise with no `sets` is saved as 3, marked assumed. |
+| `weightKg` | 0 to 1000. |
+| `as` | The text as written in the photo. |
+| `effort` | `light`, `moderate` or `hard`. Only for an activity that is not listed, which needs it. |
+| `primary`, `secondary` | Muscle ids. Only for an activity that is not listed, which needs `primary`. |
+| `note` | `true` keeps the row as a note, which counts for nothing and takes only `name` and `as`. |
+
+Any other field is rejected, so a misspelled one is never dropped.
+
+A name matches an exercise or alias ignoring case, spaces, hyphens, plurals and a trailing equipment tag such as `(Barbell)`. Nothing else is matched: "Front Squat" is not a Squat.
+
+A workout is a duplicate if one saved for the same day has the same rows, in any order: same exercise or muscles, effort, sets, reps and weight.
+
+### Errors
+
+A request saves completely or not at all.
+
+| Status | Means |
+| --- | --- |
+| 400 | The body is not valid JSON in UTF-8 |
+| 403 | Not from this computer, not addressed to `localhost` or `127.0.0.1`, or sent by another website |
+| 404 | No such path, or no workout with that id |
+| 409 | The workout file cannot be read, or two workouts share the id. `error` says which |
+| 413 | The body is over 64 KB |
+| 415 | No `Content-Type: application/json` |
+| 422 | The workout is not valid. `errors` lists `{ "row", "message", "suggestions" }`: `row` counts from 0 and is `null` for the workout as a whole; `suggestions` may be absent |
+| 500 | Something else failed. Nothing was changed |
+
+After a 409 about the file, tell the user. Only they should repair it.

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { listWorkouts, writeWorkout } from './api'
+import { sampleWorkouts } from '../workouts/sample'
 
 const POLL_MS = 3000
 const TICK_MS = 60e3
@@ -14,7 +15,7 @@ const readOnly = !import.meta.env.DEV
  * `loaded` is false until there is a first reply to show.
  */
 export function useWorkouts() {
-  const [workouts, setWorkouts] = useState([])
+  const [workouts, setWorkouts] = useState(() => (readOnly ? sampleWorkouts(new Date()) : []))
   const [loaded, setLoaded] = useState(readOnly)
   const [error, setError] = useState(null)
   const [now, setNow] = useState(() => new Date())

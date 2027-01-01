@@ -283,6 +283,7 @@ export default function RecoveryScreen() {
             now={now}
             error={error}
             loaded={loaded}
+            sample={readOnly}
             hasHistory={workouts.length > 0}
             onSelect={select}
             onClose={clear}

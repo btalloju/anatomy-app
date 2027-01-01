@@ -111,6 +111,7 @@ export default function Panel({
   now,
   error,
   loaded,
+  sample,
   hasHistory,
   onSelect,
   onClose,
@@ -125,6 +126,14 @@ export default function Panel({
       {error && (
         <p role="alert" className="shrink-0 border-b border-white/10 bg-white/10 px-4 py-2 text-xs wrap-anywhere text-zinc-100">
           {error}
+        </p>
+      )}
+
+      {/* Above the sheet, so that the history is labelled too. */}
+      {sample && (
+        <p className="shrink-0 border-b border-white/10 px-4 py-1.5 text-xs text-zinc-400">
+          <strong className="font-semibold text-zinc-100">Sample data</strong> · made-up workouts,
+          read-only
         </p>
       )}
 
