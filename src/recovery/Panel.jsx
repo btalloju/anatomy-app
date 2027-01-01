@@ -39,7 +39,7 @@ function done({ sets, effort, role }) {
 }
 
 /** Why a muscle has the colour it has. `state` is its entry from `recovery()`. */
-function Explanation({ muscle, state, rows, now, onClose }) {
+function Explanation({ muscle, state, rows, uncoloured, now, onClose }) {
   const band = state?.band ?? 'none'
   return (
     <section aria-label={muscle.name} className="border-b border-white/10 p-4">
@@ -68,7 +68,7 @@ function Explanation({ muscle, state, rows, now, onClose }) {
       )}
       {!state?.band && (
         <p className="mt-2 text-sm text-zinc-300">
-          {rows.length ? 'Logged, too light to colour.' : 'Nothing logged for it in the last four days.'}
+          {rows.length ? uncoloured : 'Nothing logged for it in the last four days.'}
         </p>
       )}
 
@@ -119,6 +119,7 @@ export default function Panel({
   selected,
   state,
   rows,
+  uncoloured,
   now,
   error,
   loaded,
@@ -142,6 +143,7 @@ export default function Panel({
             muscle={muscleById[selected]}
             state={state}
             rows={rows}
+            uncoloured={uncoloured}
             now={now}
             onClose={onClose}
           />

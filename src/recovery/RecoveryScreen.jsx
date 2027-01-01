@@ -6,7 +6,7 @@ import Panel from './Panel'
 import { useWorkouts } from './useWorkouts'
 import { muscleById } from '../data'
 import { contributions, recovery } from '../workouts/recovery'
-import { recoveringList, underneathNote } from '../workouts/describe'
+import { recoveringList, uncolouredPhrase, underneathNote } from '../workouts/describe'
 
 // One array, so that the viewer does not see a change on every render.
 const NONE = []
@@ -39,6 +39,10 @@ export default function RecoveryScreen() {
   const rows = useMemo(
     () => (selected ? contributions(workouts, selected, now) : NONE),
     [workouts, selected, now],
+  )
+  const uncoloured = useMemo(
+    () => (selected && !bands[selected] ? uncolouredPhrase(workouts, selected, now) : null),
+    [workouts, selected, bands, now],
   )
   const note = underneathNote(list)
 
@@ -140,6 +144,7 @@ export default function RecoveryScreen() {
             selected={selected}
             state={selected ? state[selected] : undefined}
             rows={rows}
+            uncoloured={uncoloured}
             now={now}
             error={error}
             loaded={loaded}

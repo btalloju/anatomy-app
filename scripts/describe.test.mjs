@@ -1,6 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readyPhrase, recoveringList, underneathNote } from '../src/workouts/describe.js'
+import {
+  readyPhrase,
+  recoveringList,
+  uncolouredPhrase,
+  underneathNote,
+} from '../src/workouts/describe.js'
 import { recovery } from '../src/workouts/recovery.js'
 
 const NOW = new Date('2027-01-10T12:00:00Z')
@@ -62,4 +67,34 @@ test('the note counts the recovering muscles that are underneath', () => {
   )
   assert.equal(underneathNote([{ buried: false }]), null)
   assert.equal(underneathNote([]), null)
+})
+
+const benched = (hoursAgo, sets) => ({
+  id: `bench-${hoursAgo}`,
+  performedAt: new Date(NOW - hoursAgo * 3600e3).toISOString(),
+  source: 'form',
+  rows: [{ exercise: 'bench-press', sets, assumed: false }],
+})
+// Why the chest has no colour now, having been trained.
+const chest = (...workouts) => {
+  assert.equal(recovery(workouts, NOW).chest.band, null, 'not coloured now')
+  return uncolouredPhrase(workouts, 'chest', NOW)
+}
+const TOO_LIGHT = 'Logged, too light to colour.'
+
+test('a single set never coloured the muscle', () => {
+  assert.equal(chest(benched(10, 1)), TOO_LIGHT)
+  assert.equal(chest(benched(0, 1)), TOO_LIGHT)
+})
+
+test('a hard session long enough ago has recovered', () => {
+  assert.equal(chest(benched(80, 4)), 'Recovered.')
+})
+
+test('light sessions that coloured it together have recovered', () => {
+  assert.equal(chest(benched(30, 1), benched(29, 1)), 'Recovered.')
+})
+
+test('what is left of a set from weeks ago does not count as colour', () => {
+  assert.equal(chest(benched(720, 1), benched(20, 1)), TOO_LIGHT)
 })
