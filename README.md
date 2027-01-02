@@ -71,7 +71,7 @@ Logging works only in the app you [run yourself](#run-it). The [live demo](https
 
 ### Claude Desktop extension
 
-It lets a Claude Desktop chat read your exercise names and saved workouts, and add a workout. It only calls the app's local API, so the app must be running: it cannot start it, and edits and deletes stay in the app.
+It lets a Claude Desktop chat read your exercise names and saved workouts, add a workout and edit one, for example to correct its time. It only calls the app's local API, so the app must be running: it cannot start it. Deleting stays in the app.
 
 1. Build the package from this folder. It makes `anatomy-app.mcpb`.
 
@@ -85,7 +85,7 @@ It lets a Claude Desktop chat read your exercise names and saved workouts, and a
 2. In Claude Desktop, open **Settings → Extensions → Advanced settings → Install Extension…** and choose that file.
 3. Start the app with `npm run dev`, then ask a chat to log a workout.
 
-Leave Claude Desktop asking before each **Add workout**, rather than always allowing it. It is a second check that nothing is saved before your OK. If you run the app on another port, change the extension's **App address** to match.
+Leave Claude Desktop asking before each **Add workout** and **Edit workout**, rather than always allowing them. It is a second check that nothing is saved or changed before your OK. An edit cannot be undone from the app. If you run the app on another port, change the extension's **App address** to match.
 
 After changing the extension, raise the `version` in `extension/manifest.json`, build the package again and reinstall it.
 

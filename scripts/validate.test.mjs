@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { EXERCISES, exerciseById } from '../src/data/index.js'
 import { ALIASES, matchExercise, suggestExercises } from '../src/workouts/names.js'
-import { findDuplicate, validateWorkout } from '../src/workouts/validate.js'
+import { findDuplicate, validateChange, validateWorkout } from '../src/workouts/validate.js'
 
 const H = 3600e3
 const MIN = 60e3
@@ -433,4 +433,36 @@ const FROZEN_IDS = [
 test('no exercise id used by saved history has gone', () => {
   assert.equal(new Set(FROZEN_IDS).size, 50)
   for (const id of FROZEN_IDS) assert.ok(Object.hasOwn(exerciseById, id), id)
+})
+
+test('a change holds only the fields sent', () => {
+  const time = validateChange({ performedAt: '2027-01-09T09:30:00+00:00' }, { now })
+  assert.deepEqual(time, { ok: true, changes: { performedAt: '2027-01-09T09:30:00.000Z' }, assumed: [] })
+  const rows = validateChange({ exercises: [{ name: 'Squat' }] }, { now })
+  assert.deepEqual(rows, {
+    ok: true,
+    changes: { rows: [{ exercise: 'squat', sets: 3, assumed: true }] },
+    assumed: ['Squat'],
+  })
+})
+
+test('a change that is empty, invalid or has other fields is refused', () => {
+  const refused = [
+    {},
+    null,
+    [],
+    { source: 'form' },
+    { performedAt: '2027-01-09', allowDuplicate: true },
+    { performedAt: null },
+    { performedAt: '2027-01-09T09:30:00' },
+    { performedAt: '2027-02-01' },
+    { exercises: [] },
+    { exercises: null },
+    { exercises: [{ name: 'Front Squat' }] },
+  ]
+  for (const change of refused) {
+    const result = validateChange(change, { now })
+    assert.equal(result.ok, false, JSON.stringify(change))
+    assert.ok(result.errors.length, JSON.stringify(change))
+  }
 })

@@ -8,7 +8,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createApiHandler } from '../server/api.js'
 import { createStore } from '../server/store.js'
-import { DEFAULT_URL, addWorkout, appUrl, getNames, listWorkouts } from '../extension/server/tools.js'
+import {
+  DEFAULT_URL,
+  addWorkout,
+  appUrl,
+  getNames,
+  listWorkouts,
+  updateWorkout,
+} from '../extension/server/tools.js'
 
 const URL_ = 'http://app.test:5180'
 const DOWN =
@@ -23,9 +30,17 @@ const ALL = [
   [getNames, ' Nothing was saved.'],
   [listWorkouts, ''],
   [(ctx) => addWorkout({ exercises: [{ name: 'Squat' }] }, ctx), ' Nothing was saved.'],
+  [(ctx) => updateWorkout({ id: 'w1', performedAt: '2027-01-01' }, ctx), ' Nothing was changed.'],
 ]
 
 const local = (...parts) => new Date(...parts).toISOString()
+const pad = (n) => String(n).padStart(2, '0')
+/** This computer's offset at that time, as a time sent to the app carries it. */
+function offset(iso) {
+  const minutes = -new Date(iso).getTimezoneOffset()
+  const size = Math.abs(minutes)
+  return `${minutes < 0 ? '-' : '+'}${pad(Math.floor(size / 60))}:${pad(size % 60)}`
+}
 
 /** Answers each path with `[status, body]`. A string body is sent as it is. */
 function fake(routes) {
@@ -158,6 +173,15 @@ test('lists a hand-edited history without failing', async () => {
   assert.match(text, /unknown date/)
   assert.match(text, /could not be read/)
   assert.doesNotMatch(text, /1970|undefined|\[object/)
+})
+
+test('lists each time with the offset a change needs', async () => {
+  const performedAt = local(2027, 0, 2, 16, 39)
+  const { ctx } = app({
+    'GET /api/workouts': [200, { workouts: [{ id: 'w1', performedAt, rows: [] }] }],
+  })
+  const { text } = await listWorkouts(ctx)
+  assert.ok(text.includes(`Sat Jan 02 2027 16:39 (UTC${offset(performedAt)}) (id w1)`), text)
 })
 
 test('says when nothing is saved yet', async () => {
@@ -324,6 +348,51 @@ test('a listing after a lost reply and a stopped app says nothing about the add'
   assert.doesNotMatch(list.text, CLAIM)
 })
 
+const saved = (performedAt, rows) => ({ id: 'w 1', performedAt, source: 'assistant', rows })
+const SQUATS = [{ exercise: 'squat', sets: 4, assumed: false }]
+
+test('sends only the changes, and reports the workout before and after', async () => {
+  const before = saved(local(2027, 0, 2, 16, 39), SQUATS)
+  const workout = saved(local(2027, 0, 2, 9, 30), SQUATS)
+  const { ctx, calls } = app({ 'PATCH /api/workouts/w%201': [200, { workout, before, assumed: [] }] })
+  const performedAt = '2027-01-02T09:30:00+00:00'
+  const { isError, text } = await updateWorkout({ id: 'w 1', performedAt }, ctx)
+  assert.equal(isError, false, text)
+  assert.deepEqual(JSON.parse(calls[1].body), { performedAt })
+  assert.match(text, /^Changed/)
+  assert.match(text, /Before: Sat Jan 02 2027 16:39.*\n {2}1\. squat: 4 sets/)
+  assert.match(text, /Now: Sat Jan 02 2027 09:30.*\n {2}1\. squat: 4 sets/)
+  assert.doesNotMatch(text, /Assumed/)
+})
+
+test('a refused change says nothing was changed, once', async () => {
+  const cases = [
+    [422, { errors: [{ row: 0, message: 'Unknown exercise "Front Squat".', suggestions: ['Squat'] }] }, /refused this change.*Row 1 \("Front Squat"\).*Ask the user which/s],
+    [404, { error: 'Not found.' }, /No workout has that id.*list_workouts/],
+    [409, { error: 'The workout file w.json is damaged (not valid JSON). It has not been changed.' }, /is damaged/],
+    [500, { error: 'Something went wrong (EACCES). Nothing was changed.' }, /EACCES/],
+  ]
+  for (const [status, reply, expected] of cases) {
+    const { ctx } = app({ 'PATCH /api/workouts/w1': [status, reply] })
+    const { isError, text } = await updateWorkout({ id: 'w1', exercises: [{ name: 'Front Squat' }] }, ctx)
+    assert.equal(isError, true)
+    assert.match(text, expected)
+    assert.equal(text.match(/Nothing was changed\./g)?.length, 1, text)
+    assert.doesNotMatch(text, /saved|has not been changed/)
+  }
+})
+
+test('does not claim nothing changed when the reply to a change is lost', async () => {
+  for (const reply of [new TypeError('fetch failed'), [200, 'cut off{'], [200, {}]]) {
+    const { ctx, calls } = app({ 'PATCH /api/workouts/w1': reply })
+    const { isError, text } = await updateWorkout({ id: 'w1', performedAt: '2027-01-01' }, ctx)
+    assert.equal(isError, true)
+    assert.match(text, /may or may not have been changed.*list_workouts/)
+    assert.doesNotMatch(text, /Nothing was/)
+    assert.equal(posted(calls).length, 1)
+  }
+})
+
 // The real API, so that the replies read above are the ones it sends.
 async function real(t, initial) {
   const dir = await mkdtemp(join(tmpdir(), 'anatomy-extension-'))
@@ -376,6 +445,31 @@ test('with the real API: a refused workout changes nothing', async (t) => {
   assert.equal(await saved(), null)
 })
 
+test('with the real API: a listed workout is moved to 9:30 and keeps its rows', async (t) => {
+  const { ctx, saved } = await real(t)
+  const rows = [{ name: 'Bench' }, { name: 'Squat', sets: 4 }]
+  await addWorkout({ performedAt: '2027-01-09', exercises: rows }, ctx)
+  const first = JSON.parse(await saved()).workouts[0]
+
+  const listed = (await listWorkouts(ctx)).text
+  const [, zone, id] = /\(UTC([+-]\d\d:\d\d)\) \(id ([^)]+)\)/.exec(listed)
+  const result = await updateWorkout({ id, performedAt: `2027-01-09T09:30:00${zone}` }, ctx)
+  assert.equal(result.isError, false, result.text)
+  assert.match(result.text, /Now: Sat Jan 09 2027 09:30/)
+  const [moved] = JSON.parse(await saved()).workouts
+  assert.deepEqual(moved, { ...first, performedAt: new Date(2027, 0, 9, 9, 30).toISOString() })
+
+  // A row sent back under its listed id is not named twice.
+  const again = await updateWorkout({ id, exercises: [{ name: 'squat', sets: 5 }] }, ctx)
+  assert.match(again.text, /Now: .*\n {2}1\. squat: 5 sets$/m)
+
+
+  const file = await saved()
+  const refused = await updateWorkout({ id, source: 'form' }, ctx)
+  assert.match(refused.text, /Nothing was changed\..*Unknown field "source"/s)
+  assert.equal(await saved(), file)
+})
+
 test('with the real API: a damaged file is reported and kept', async (t) => {
   const { ctx, saved } = await real(t, 'not json')
   const add = await addWorkout({ exercises: [{ name: 'Squat' }] }, ctx)
@@ -388,8 +482,18 @@ test('with the real API: a damaged file is reported and kept', async (t) => {
   assert.equal(await saved(), 'not json')
 })
 
+test('the manifest lists the tools the server registers', async () => {
+  const source = (name) => readFile(new URL(`../extension/${name}`, import.meta.url), 'utf8')
+  const registered = [...(await source('server/index.js')).matchAll(/registerTool\(\s*'([^']+)'/g)]
+  assert.deepEqual(
+    JSON.parse(await source('manifest.json')).tools.map((tool) => tool.name),
+    registered.map(([, name]) => name),
+  )
+  assert.ok(registered.some(([, name]) => name === 'update_workout'))
+})
+
 // Claude Desktop only sees an update if the version rises, and it is repeated.
-test('the extension states version 1.0.1 everywhere', async () => {
+test('the extension states version 1.1.0 everywhere', async () => {
   const source = (name) => readFile(new URL(`../extension/${name}`, import.meta.url), 'utf8')
   const json = async (name) => JSON.parse(await source(name))
   const lock = await json('package-lock.json')
@@ -404,6 +508,6 @@ test('the extension states version 1.0.1 everywhere', async () => {
       lock.packages[''].version,
       served,
     ],
-    Array(5).fill('1.0.1'),
+    Array(5).fill('1.1.0'),
   )
 })

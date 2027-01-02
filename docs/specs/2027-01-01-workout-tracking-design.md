@@ -96,11 +96,12 @@ A small local extension in its own folder in the repo, installed once from a sin
 | Get names | Exercise names and aliases, muscle ids |
 | List workouts | Saved workouts |
 | Add workout | Sends one workout to the API |
+| Edit workout | Changes a saved workout's time, exercises or both ([editing design](2027-01-02-workout-editing-design.md)) |
 
-- Edits and deletes stay in the app.
+- Deletes stay in the app.
 - It only calls the API, so validation and duplicate rules are not copied, and the API stays the only thing that writes the data file.
 - **It cannot start the app.** With the app closed it says how to start it and saves nothing.
-- Leave Claude Desktop asking before each **Add workout** call, as a second check on the OK.
+- Leave Claude Desktop asking before each **Add workout** and **Edit workout** call, as a second check on the OK.
 
 ## API
 
@@ -112,6 +113,7 @@ Runs as part of `npm run dev`, with no new dependencies. The extension may need 
 | `GET /api/workouts` | Saved workouts |
 | `POST /api/workouts` | Add one workout |
 | `PUT /api/workouts/:id` | Replace one |
+| `PATCH /api/workouts/:id` | Change its time, exercises or both |
 | `DELETE /api/workouts/:id` | Delete one |
 
 ```json

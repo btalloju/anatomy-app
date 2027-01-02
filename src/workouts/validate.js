@@ -6,12 +6,15 @@ import { matchExercise, suggestExercises } from './names.js'
 
 const PAYLOAD_KEYS = ['performedAt', 'exercises', 'allowDuplicate', 'source']
 const ROW_KEYS = ['name', 'sets', 'reps', 'weightKg', 'as', 'effort', 'primary', 'secondary', 'note']
+const CHANGE_KEYS = ['performedAt', 'exercises']
 const SOURCES = ['assistant', 'paste', 'form']
 const EFFORTS = ['light', 'moderate', 'hard']
 const MAX_ROWS = 100
 const ASSUMED_SETS = 3
 const AHEAD_MS = 5 * 60e3
 const PAST_HOUR = 18
+const BAD_DATE =
+  '"performedAt" must be a date (2027-01-31) or a time with an offset (2027-01-31T18:30:00+01:00), and not in the future.'
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 
@@ -142,10 +145,37 @@ function readRow(sent) {
   })
 }
 
-export function validateWorkout(payload, { now = new Date() } = {}) {
+function errorList() {
   const errors = []
   const fail = (message, row = null, suggestions) =>
     errors.push({ row, message, ...(suggestions && { suggestions }) })
+  return { errors, fail }
+}
+
+/** The sent "exercises" as rows to save. Problems go to `fail`. */
+function readRows(exercises, fail) {
+  const rows = []
+  const assumed = []
+  if (!Array.isArray(exercises) || exercises.length < 1 || exercises.length > MAX_ROWS) {
+    fail(`"exercises" must be a list of 1 to ${MAX_ROWS} rows.`)
+    return { rows, assumed }
+  }
+  exercises.forEach((sent, index) => {
+    const read = readRow(sent)
+    if (read.problems) {
+      for (const message of read.problems) {
+        fail(message, index, message === read.unknown ? read.suggestions : undefined)
+      }
+      return
+    }
+    rows.push(read.row)
+    if (read.assumed) assumed.push(read.assumed)
+  })
+  return { rows, assumed }
+}
+
+export function validateWorkout(payload, { now = new Date() } = {}) {
+  const { errors, fail } = errorList()
 
   if (!isObject(payload)) {
     fail('A workout must be a JSON object with an "exercises" list.')
@@ -158,29 +188,9 @@ export function validateWorkout(payload, { now = new Date() } = {}) {
   if (typeof allowDuplicate !== 'boolean') fail('"allowDuplicate" must be true or false.')
 
   const performedAt = performedDate(payload.performedAt, now)
-  if (!performedAt) {
-    fail(
-      '"performedAt" must be a date (2027-01-31) or a time with an offset (2027-01-31T18:30:00+01:00), and not in the future.',
-    )
-  }
+  if (!performedAt) fail(BAD_DATE)
 
-  const rows = []
-  const assumed = []
-  if (!Array.isArray(exercises) || exercises.length < 1 || exercises.length > MAX_ROWS) {
-    fail(`"exercises" must be a list of 1 to ${MAX_ROWS} rows.`)
-  } else {
-    exercises.forEach((sent, index) => {
-      const read = readRow(sent)
-      if (read.problems) {
-        for (const message of read.problems) {
-          fail(message, index, message === read.unknown ? read.suggestions : undefined)
-        }
-        return
-      }
-      rows.push(read.row)
-      if (read.assumed) assumed.push(read.assumed)
-    })
-  }
+  const { rows, assumed } = readRows(exercises, fail)
 
   if (errors.length) return { ok: false, errors }
   return {
@@ -189,6 +199,35 @@ export function validateWorkout(payload, { now = new Date() } = {}) {
     allowDuplicate,
     assumed,
   }
+}
+
+/**
+ * A change to a saved workout: a new "performedAt", new "exercises" or both.
+ * `changes` holds only what was sent, so that nothing else is rebuilt.
+ */
+export function validateChange(payload, { now = new Date() } = {}) {
+  const { errors, fail } = errorList()
+  const sent = isObject(payload) ? payload : {}
+  unknownKeys(sent, CHANGE_KEYS).forEach((message) => fail(message))
+  if (!CHANGE_KEYS.some((key) => sent[key] !== undefined)) {
+    fail('A change must be a JSON object with "performedAt", "exercises" or both.')
+  }
+
+  const changes = {}
+  let assumed = []
+  if (sent.performedAt !== undefined) {
+    const performedAt = performedDate(sent.performedAt, now)
+    if (performedAt) changes.performedAt = performedAt.toISOString()
+    else fail(BAD_DATE)
+  }
+  if (sent.exercises !== undefined) {
+    const read = readRows(sent.exercises, fail)
+    changes.rows = read.rows
+    assumed = read.assumed
+  }
+
+  if (errors.length) return { ok: false, errors }
+  return { ok: true, changes, assumed }
 }
 
 const sorted = (ids) => (Array.isArray(ids) ? [...ids].sort() : [])

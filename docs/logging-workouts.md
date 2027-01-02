@@ -70,15 +70,23 @@ It runs only under `npm run dev`, at `http://127.0.0.1:5173`.
 | `GET /api/workouts` | Lists saved workouts | 200 `{ "workouts" }` |
 | `POST /api/workouts` | Adds one workout | 201 `{ "workout", "duplicate": false, "assumed" }`, or 200 with `"duplicate": true` and the one already saved |
 | `PUT /api/workouts/:id` | Replaces one workout | 200 `{ "workout", "assumed" }` |
+| `PATCH /api/workouts/:id` | Changes a workout's time, exercises or both | 200 `{ "workout", "before", "assumed" }` |
 | `DELETE /api/workouts/:id` | Deletes one workout | 204, no body |
 
-`POST`, `PUT` and `DELETE` all need `Content-Type: application/json`, including a `DELETE` with no body:
+`POST`, `PUT`, `PATCH` and `DELETE` all need `Content-Type: application/json`, including a `DELETE` with no body:
 
 ```sh
 curl -s -i -X DELETE -H 'Content-Type: application/json' http://127.0.0.1:5173/api/workouts/<id>
 ```
 
 Change or delete a workout only when the user asks. **History** in the app does both.
+
+To change the time or the exercises, use `PATCH` with `performedAt`, `exercises` or both. What is not sent stays as it was. `exercises` replaces the whole list, in the same form as for `POST`. A date alone in `performedAt` does not keep the old time.
+
+```sh
+curl -s -i -X PATCH -H 'Content-Type: application/json' http://127.0.0.1:5173/api/workouts/<id> \
+  --data '{ "performedAt": "2026-12-30T09:30:00+01:00" }'
+```
 
 `PUT` takes the same body as `POST`, not the stored form that `GET` returns (`rows`, with exercise ids). Send the whole workout: whatever is left out is lost, no `performedAt` moves it to now, and no `source` marks it as from an assistant. Leave `sets` out of a row that `GET` shows with `"assumed": true`, or the mark is lost.
 

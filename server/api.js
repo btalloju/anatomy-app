@@ -3,12 +3,12 @@
 import { randomUUID } from 'node:crypto'
 import { EXERCISES, MUSCLES } from '../src/data/index.js'
 import { ALIASES } from '../src/workouts/names.js'
-import { findDuplicate, validateWorkout } from '../src/workouts/validate.js'
+import { findDuplicate, validateChange, validateWorkout } from '../src/workouts/validate.js'
 import { StoreUnreadableError } from './store.js'
 
 const LOOPBACK = ['127.0.0.1', '::1', '::ffff:127.0.0.1']
 const HOST = /^(localhost|127\.0\.0\.1)(:\d+)?$/i
-const WRITES = ['POST', 'PUT', 'DELETE']
+const WRITES = ['POST', 'PUT', 'PATCH', 'DELETE']
 const MAX_BYTES = 64 * 1024
 // Fails on bad bytes; reading them loosely would save replacement characters.
 const utf8 = new TextDecoder('utf-8', { fatal: true })
@@ -97,14 +97,14 @@ function indexOf(workouts, id) {
  * `store` is from `createStore`.
  */
 export function createApiHandler(store, { now = () => new Date() } = {}) {
-  async function readWorkout(req) {
-    const result = validateWorkout(await readJson(req), { now: now() })
+  async function readValid(req, validate) {
+    const result = validate(await readJson(req), { now: now() })
     if (!result.ok) throw new Reply(422, { errors: result.errors })
     return result
   }
 
   async function add(req) {
-    const { workout, allowDuplicate, assumed } = await readWorkout(req)
+    const { workout, allowDuplicate, assumed } = await readValid(req, validateWorkout)
     const saved = { id: randomUUID(), ...workout }
     // Looked for inside the update, so two requests at once cannot both save.
     await store.update((workouts) => {
@@ -116,10 +116,22 @@ export function createApiHandler(store, { now = () => new Date() } = {}) {
   }
 
   async function replace(req, id) {
-    const { workout, assumed } = await readWorkout(req)
+    const { workout, assumed } = await readValid(req, validateWorkout)
     const saved = { id, ...workout }
     await store.update((workouts) => ({ workouts: workouts.with(indexOf(workouts, id), saved) }))
     return new Reply(200, { workout: saved, assumed })
+  }
+
+  // Only what was sent is replaced, so a hand-edited entry keeps the rest.
+  async function change(req, id) {
+    const { changes, assumed } = await readValid(req, validateChange)
+    const reply = await store.update((workouts) => {
+      const index = indexOf(workouts, id)
+      const before = workouts[index]
+      const workout = { ...before, ...changes }
+      return { workouts: workouts.with(index, workout), result: { workout, before, assumed } }
+    })
+    return new Reply(200, reply)
   }
 
   async function remove(id) {
@@ -138,6 +150,7 @@ export function createApiHandler(store, { now = () => new Date() } = {}) {
 
     const id = idIn(path)
     if (id !== null && req.method === 'PUT') return replace(req, id)
+    if (id !== null && req.method === 'PATCH') return change(req, id)
     if (id !== null && req.method === 'DELETE') return remove(id)
     throw notFound()
   }

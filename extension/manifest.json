@@ -1,8 +1,8 @@
 {
   "manifest_version": "0.3",
   "name": "anatomy-app",
-  "version": "1.0.1",
-  "description": "Log workouts to the anatomy app running on this computer",
+  "version": "1.1.0",
+  "description": "Log and edit workouts in the anatomy app running on this computer",
   "author": { "name": "btalloju" },
   "server": {
     "type": "node",
@@ -16,7 +16,8 @@
   "tools": [
     { "name": "get_exercise_names", "description": "List the app's exercise names and muscle ids" },
     { "name": "list_workouts", "description": "List saved workouts" },
-    { "name": "add_workout", "description": "Save one workout, after you have OK'd it" }
+    { "name": "add_workout", "description": "Save one workout, after you have OK'd it" },
+    { "name": "update_workout", "description": "Change a saved workout, after you have OK'd it" }
   ],
   "user_config": {
     "app_url": { "type": "string", "title": "App address", "description": "Where the anatomy app runs", "default": "http://127.0.0.1:5173" }

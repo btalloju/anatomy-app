@@ -1,4 +1,4 @@
-// What the extension's three tools do: call the local app's API and put its reply
+// What the extension's tools do: call the local app's API and put its reply
 // in words. No package is imported, so the tests run without installing any.
 // Validation and the duplicate rules stay in the app.
 
@@ -11,6 +11,7 @@ export function appUrl(env) {
 }
 
 const NOT_SAVED = 'Nothing was saved.'
+const NOT_CHANGED = 'Nothing was changed.'
 const NOT_RUNNING =
   'The anatomy app is not running. Start it with `npm run dev` in the project folder, then try again.'
 
@@ -33,10 +34,10 @@ function unknownResult(payload) {
 class Failure extends Error {}
 
 /** `{ status, body }`, where body is undefined if the reply is not JSON. Throws if there is none. */
-async function call({ baseUrl, fetch }, path, { payload, timeout = 10_000 } = {}) {
+async function call({ baseUrl, fetch }, path, { payload, method = 'POST', timeout = 10_000 } = {}) {
   const response = await fetch(new URL(path, baseUrl), {
     ...(payload !== undefined && {
-      method: 'POST',
+      method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }),
@@ -102,6 +103,9 @@ const notSaved = (message) => `${message} ${NOT_SAVED}`
 // be taken as the answer about the add. The server's own such words go too.
 const noClaim = (message) => message.replace(/ (Nothing was changed|It has not been changed)\./g, '')
 
+// The server's own words on this are dropped, so that it is said once.
+const notChanged = (message) => `${noClaim(message)} ${NOT_CHANGED}`
+
 const tool =
   (run, word = notSaved) =>
   async (...args) => {
@@ -117,12 +121,18 @@ const tool =
 
 const list = (value) => (Array.isArray(value) ? value.join(', ') : '')
 
-/** The time on this computer, which the app also uses to tell which day it was. */
+/**
+ * The time on this computer, which the app also uses to tell which day it was,
+ * with the offset that a time sent back to the app has to carry.
+ */
 function when(performedAt) {
   const at = new Date(typeof performedAt === 'string' ? performedAt : NaN)
   if (Number.isNaN(at.getTime())) return 'unknown date'
   const time = [at.getHours(), at.getMinutes()].map((part) => String(part).padStart(2, '0'))
-  return `${at.toDateString()} ${time.join(':')}`
+  const ahead = -at.getTimezoneOffset()
+  const size = Math.abs(ahead)
+  const offset = [Math.floor(size / 60), size % 60].map((part) => String(part).padStart(2, '0'))
+  return `${at.toDateString()} ${time.join(':')} (UTC${ahead < 0 ? '-' : '+'}${offset.join(':')})`
 }
 
 /** One saved row in words. `sent` is the name it was sent with, if that is known. */
@@ -138,7 +148,7 @@ function describeRow(row, sent) {
     parts.push(`main ${list(row.primary) || 'none'}`)
     if (list(row.secondary)) parts.push(`assisting ${list(row.secondary)}`)
   } else if (row.exercise !== undefined) {
-    name = sent ? `${sent} (${row.exercise})` : row.exercise
+    name = sent && sent !== row.exercise ? `${sent} (${row.exercise})` : row.exercise
   } else {
     return 'a row that could not be read'
   }
@@ -185,7 +195,7 @@ const ASK = 'Ask the user which they meant.'
 const TELL = 'Tell the user about any change to what they approved before sending it again.'
 
 /** The API's reasons for a 422, and what to do about them. */
-function rejection(errors, payload) {
+function rejection(errors, payload, opening) {
   const next = new Set()
   const lines = errors.map(({ row, message, suggestions }) => {
     const unknown = Boolean(suggestions) || String(message).startsWith('Unknown exercise')
@@ -194,7 +204,7 @@ function rejection(errors, payload) {
     const where = Number.isInteger(row) ? `Row ${row + 1}${name ? ` ("${name}")` : ''}: ` : ''
     return `- ${where}${message}${suggestions ? ` Suggestions: ${list(suggestions)}.` : ''}`
   })
-  return `The app refused this workout. ${NOT_SAVED}\n${lines.join('\n')}\n${[...next].sort().join('\n')}`
+  return `${opening}\n${lines.join('\n')}\n${[...next].sort().join('\n')}`
 }
 
 export const addWorkout = tool(async (payload, ctx) => {
@@ -206,7 +216,7 @@ export const addWorkout = tool(async (payload, ctx) => {
     return unknownResult(payload)
   }
   const { status, body } = reply
-  if (status === 422 && Array.isArray(body?.errors)) return failed(rejection(body.errors, payload))
+  if (status === 422 && Array.isArray(body?.errors)) return failed(rejection(body.errors, payload, `The app refused this workout. ${NOT_SAVED}`))
   if (!isSuccess(status)) throw refusal(reply)
   if (!isObject(body?.workout)) return unknownResult(payload)
 
@@ -224,3 +234,38 @@ export const addWorkout = tool(async (payload, ctx) => {
   if (assumed?.length) lines.push(`Assumed 3 sets, as none were given: ${assumed.join(', ')}.`)
   return ok(lines.join('\n'))
 })
+
+/** For a change that was sent with no readable reply: it may be in the file. */
+const unknownChange = () =>
+  failed(
+    'The change was sent, but no readable reply came back, so the workout may or may not have been changed. Check with list_workouts before sending it again.',
+  )
+
+export const updateWorkout = tool(async ({ id, ...changes }, ctx) => {
+  await ping(ctx)
+  let reply
+  try {
+    const path = `/api/workouts/${encodeURIComponent(id)}`
+    reply = await call(ctx, path, { method: 'PATCH', payload: changes })
+  } catch {
+    return unknownChange()
+  }
+  const { status, body } = reply
+  if (status === 422 && Array.isArray(body?.errors)) {
+    return failed(rejection(body.errors, changes, `The app refused this change. ${NOT_CHANGED}`))
+  }
+  if (status === 404) throw new Failure('No workout has that id. Check list_workouts.')
+  if (!isSuccess(status)) throw refusal(reply)
+  const { workout, before, assumed } = body ?? {}
+  if (!isObject(workout) || !isObject(before)) return unknownChange()
+
+  const lines = [
+    "Changed in the anatomy app (times are this computer's).",
+    `Before: ${when(before.performedAt)}`,
+    describeRows(before),
+    `Now: ${when(workout.performedAt)}`,
+    describeRows(workout, changes.exercises),
+  ]
+  if (assumed?.length) lines.push(`Assumed 3 sets, as none were given: ${assumed.join(', ')}.`)
+  return ok(lines.join('\n'))
+}, notChanged)

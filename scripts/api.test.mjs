@@ -253,6 +253,7 @@ test('a write that is not JSON is refused', async (t) => {
   const headers = { 'content-type': 'text/plain' }
   assert.equal((await post({ ...SQUAT }, headers)).status, 415)
   assert.equal((await call('PUT', `/workouts/${id}`, { body: SQUAT, headers })).status, 415)
+  assert.equal((await call('PATCH', `/workouts/${id}`, { body: SQUAT, headers })).status, 415)
   assert.equal((await call('DELETE', `/workouts/${id}`, { headers })).status, 415)
   assert.equal((await post(SQUAT, { 'content-type': 'application/jsonp' })).status, 415)
   assert.equal((await post(SQUAT, { 'content-type': '' })).status, 415)
@@ -324,6 +325,59 @@ test('a replacement that does not validate changes nothing', async (t) => {
   assert.equal(await file(), before)
 })
 
+test('a time change leaves the rows, source and assumed marks as they were', async (t) => {
+  const { post, call, stored } = await api(t)
+  const first = (await post({ ...SQUAT, source: 'paste' })).body.workout
+  const second = (await post(EXAMPLE)).body.workout
+  const { status, body } = await call('PATCH', `/workouts/${first.id}`, {
+    body: { performedAt: '2027-01-02T09:30:00+00:00' },
+  })
+  assert.equal(status, 200)
+  assert.deepEqual(body, {
+    workout: { ...first, performedAt: '2027-01-02T09:30:00.000Z' },
+    before: first,
+    assumed: [],
+  })
+  assert.deepEqual(await stored(), [body.workout, second])
+})
+
+test('an exercise change replaces the rows and leaves the time and source', async (t) => {
+  const { post, call, stored } = await api(t)
+  const first = (await post({ ...EXAMPLE, source: 'form' })).body.workout
+  const { status, body } = await call('PATCH', `/workouts/${first.id}`, { body: SQUAT })
+  assert.equal(status, 200)
+  assert.deepEqual(body.assumed, ['Squat'])
+  assert.deepEqual(body.workout, { ...first, rows: [{ exercise: 'squat', sets: 3, assumed: true }] })
+  assert.deepEqual(await stored(), [body.workout])
+})
+
+test('a hand-edited row the app would refuse does not stop a time change', async (t) => {
+  const odd = { id: 'odd', performedAt: '2027-01-01T12:00:00.000Z', rows: [{ exercise: 'gone' }], mine: 1 }
+  const { call, stored } = await api(t, JSON.stringify({ version: 1, workouts: [odd] }))
+  const reply = await call('PATCH', '/workouts/odd', { body: { performedAt: '2027-01-03' } })
+  assert.equal(reply.status, 200)
+  assert.deepEqual(await stored(), [{ ...odd, performedAt: new Date(2027, 0, 3, 18).toISOString() }])
+})
+
+test('a change that does not validate changes nothing', async (t) => {
+  const { post, call, file } = await api(t)
+  const { id } = (await post(EXAMPLE)).body.workout
+  const before = await file()
+  const changes = [
+    {},
+    { source: 'form' },
+    { performedAt: '2027-02-01' },
+    { performedAt: '2027-01-02T09:30:00' },
+    { exercises: [{ name: 'Front Squat' }] },
+  ]
+  for (const body of changes) {
+    const reply = await call('PATCH', `/workouts/${id}`, { body })
+    assert.equal(reply.status, 422, JSON.stringify(body))
+    assert.ok(reply.body.errors.length)
+  }
+  assert.equal(await file(), before)
+})
+
 test('a workout can be deleted', async (t) => {
   const { post, call, stored } = await api(t)
   const first = (await post(EXAMPLE)).body.workout
@@ -340,6 +394,8 @@ test('an unknown id or path is not found, and changes nothing', async (t) => {
   const before = await file()
   const requests = [
     ['PUT', '/workouts/nope'],
+    ['PATCH', '/workouts/nope'],
+    ['PATCH', '/workouts'],
     ['DELETE', '/workouts/nope'],
     ['DELETE', '/workouts/%'],
     ['DELETE', '/workouts'],
@@ -370,7 +426,7 @@ test('an id that two entries share is neither replaced nor deleted', async (t) =
   const { call, file } = await api(t, JSON.stringify({ version: 1, workouts }))
   const before = await file()
 
-  for (const [method, body] of [['PUT', SQUAT], ['DELETE']]) {
+  for (const [method, body] of [['PUT', SQUAT], ['PATCH', SQUAT], ['DELETE']]) {
     const reply = await call(method, '/workouts/twice', { body })
     assert.equal(reply.status, 409, method)
     assert.match(reply.body.error, /more than one workout has this id/i)
@@ -414,6 +470,7 @@ test('an unreadable file is reported and left as it is', async (t) => {
     await call('GET', '/workouts'),
     await post(EXAMPLE),
     await call('PUT', '/workouts/a', { body: SQUAT }),
+    await call('PATCH', '/workouts/a', { body: SQUAT }),
     await call('DELETE', '/workouts/a'),
   ]
   for (const reply of replies) {

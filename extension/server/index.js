@@ -4,7 +4,7 @@ import { McpServer } from '@modelcontextprotocol/server'
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
 import * as z from 'zod'
 import { RULES } from './rules.js'
-import { addWorkout, appUrl, getNames, listWorkouts } from './tools.js'
+import { addWorkout, appUrl, getNames, listWorkouts, updateWorkout } from './tools.js'
 
 const ctx = { baseUrl: appUrl(process.env), fetch }
 
@@ -31,6 +31,20 @@ const row = z.looseObject({
     .describe('true keeps the row as a note, which counts for nothing and takes only "name" and "as".'),
 })
 
+// Loose for the same reason as a row.
+const change = z.looseObject({
+  id: z.string().describe('The id list_workouts shows for the workout.'),
+  performedAt: text(
+    'The new date and time: "2026-12-30T09:30:00+01:00", with the offset list_workouts shows for that day. A date alone does not keep the old time: it means 18:00 that day, or now if it is today. Leave out to keep the time.',
+  ),
+  exercises: z
+    .array(row)
+    .optional()
+    .describe(
+      'The new rows, 1 to 100. They replace the whole list, so include those that stay the same. Leave out to keep the rows.',
+    ),
+})
+
 const workout = z.looseObject({
   performedAt: text(
     'When it was done. Send the date alone ("2026-12-30") when no time is shown. If a time is shown, add this computer\'s own offset ("2026-12-30T18:30:00+01:00", with yours), never a copied one; if you do not know it, send the date alone. A wrong offset can put a workout on another day, where a second copy is not noticed.',
@@ -46,7 +60,7 @@ const workout = z.looseObject({
 const reply = ({ isError, text }) => ({ content: [{ type: 'text', text }], isError })
 
 serveStdio(() => {
-  const server = new McpServer({ name: 'anatomy-app', version: '1.0.1' })
+  const server = new McpServer({ name: 'anatomy-app', version: '1.1.0' })
   server.registerTool(
     'get_exercise_names',
     {
@@ -60,7 +74,8 @@ serveStdio(() => {
     'list_workouts',
     {
       title: 'List workouts',
-      description: 'The workouts saved in the anatomy app. They can only be edited or deleted in the app.',
+      description:
+        'The workouts saved in the anatomy app, with their ids. Change one with update_workout. They can only be deleted in the app.',
       annotations: { readOnlyHint: true },
     },
     async () => reply(await listWorkouts(ctx)),
@@ -78,6 +93,22 @@ Call get_exercise_names first. After saving, report what was saved, including as
       annotations: { readOnlyHint: false },
     },
     async (payload) => reply(await addWorkout(payload, ctx)),
+  )
+  server.registerTool(
+    'update_workout',
+    {
+      title: 'Edit workout',
+      description: `Change one saved workout: its date and time, its exercises, or both. Send only what changes. In these rules, "me" is the user.
+
+Call list_workouts first, for the id and what is saved now. Before changing anything, show me the workout as it is and as it will be, and wait for my OK.
+
+When sending "exercises", keep each row's written text in "as", leave "sets" out of a row shown as "(assumed)", and follow these rules:
+
+${RULES}`,
+      inputSchema: change,
+      annotations: { readOnlyHint: false, destructiveHint: true },
+    },
+    async (payload) => reply(await updateWorkout(payload, ctx)),
   )
   return server
 }, { onerror: (error) => console.error('anatomy-app:', error) })
